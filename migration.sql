@@ -27,13 +27,6 @@ BEGIN
  (OLD.type='deposit' AND json_type(OLD.data,'$.net') IN ('integer','real') AND json_extract(OLD.data,'$.net')>=0.01 AND coalesce(json_extract(OLD.data,'$.cashback'),0)>=0)
  OR (OLD.type='service' AND json_type(OLD.data,'$.total') IN ('integer','real') AND json_extract(OLD.data,'$.total') BETWEEN 0.01 AND balance));
  SELECT CASE WHEN NEW.status='confirmed' AND changes()!=1 THEN RAISE(ABORT,'CHECK_BALANCE_OR_AMOUNT') END;
- UPDATE ledger SET data=json_set(data,'$.status',NEW.status,'$.updatedAt',NEW.updatedAt,'$.total',json_extract(NEW.data,'$.total'),'$.fee',json_extract(NEW.data,'$.fee'),'$.readyAt',json_extract(NEW.data,'$.readyAt'),'$.stageStartedAtMs',json_extract(NEW.data,'$.stageStartedAtMs'),'$.replyText',json_extract(NEW.data,'$.replyText'),'$.expiresAtMs',json_extract(NEW.data,'$.expiresAtMs'),'$.amount',CASE OLD.type WHEN 'deposit' THEN json_extract(NEW.data,'$.net') ELSE coalesce(json_extract(NEW.data,'$.total'),0) END,'$.net',coalesce(json_extract(NEW.data,'$.net'),json_extract(NEW.data,'$.amount'),0),'$.paid',coalesce(json_extract(NEW.data,'$.paid'),json_extract(NEW.data,'$.total'),0),'$.cashback',coalesce(json_extract(NEW.data,'$.cashback'),0)) WHERE userId=OLD.userId AND reqId=OLD.reqId;
+ UPDATE ledger SET data=json_set(data,'$.status',NEW.status,'$.replyText',json_extract(NEW.data,'$.replyText'),'$.expiresAtMs',json_extract(NEW.data,'$.expiresAtMs'),'$.amount',CASE OLD.type WHEN 'deposit' THEN json_extract(NEW.data,'$.net') ELSE coalesce(json_extract(NEW.data,'$.total'),0) END,'$.net',coalesce(json_extract(NEW.data,'$.net'),json_extract(NEW.data,'$.amount'),0),'$.paid',coalesce(json_extract(NEW.data,'$.paid'),json_extract(NEW.data,'$.total'),0),'$.cashback',coalesce(json_extract(NEW.data,'$.cashback'),0)) WHERE userId=OLD.userId AND reqId=OLD.reqId;
  SELECT CASE WHEN changes()!=1 THEN RAISE(ABORT,'MISSING_LEDGER') END;
-END;
--- Same-type exclusivity at insertion, without blocking deposits during service.
-CREATE TRIGGER IF NOT EXISTS sh7_insert_v1 BEFORE INSERT ON orders
-WHEN json_extract(NEW.data,'$.clockVersion')=1
-BEGIN
- SELECT CASE WHEN EXISTS(SELECT 1 FROM orders WHERE userId=NEW.userId AND type=NEW.type AND status IN ('pending','ready','checking','awaiting_admin') AND (coalesce(json_extract(data,'$.clockVersion'),0)!=1 OR json_extract(data,'$.expiresAtMs')>CAST(strftime('%s','now') AS INTEGER)*1000+CAST(substr(strftime('%f','now'),4,3) AS INTEGER))) THEN RAISE(ABORT,'ACTIVE_OP') END;
- SELECT CASE WHEN NEW.status='awaiting_admin' AND NOT EXISTS(SELECT 1 FROM accounts WHERE userId=NEW.userId AND balance>=json_extract(NEW.data,'$.total')) THEN RAISE(ABORT,'INSUFFICIENT') END;
 END;
