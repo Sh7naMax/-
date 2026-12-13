@@ -1,0 +1,1 @@
+{"private":true,"type":"module","scripts":{"test":"node test.mjs","test:browser":"node browser-test.mjs && node signup-test.mjs"},"devDependencies":{"miniflare":"^3.20250718.3","playwright":"^1.63.0"}}

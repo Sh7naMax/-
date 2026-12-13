@@ -1,0 +1,15 @@
+name = "sh7namax-staging"
+main = "worker.mjs"
+compatibility_date = "2025-02-01"
+[vars]
+STAGE = "test"
+WEB_ORIGIN = "https://staging.invalid"
+[triggers]
+crons = ["* * * * *"]
+[[d1_databases]]
+binding = "DB"
+database_name = "sh7namax-test"
+database_id = "REPLACE_WITH_TEST_D1_ID"
+[[kv_namespaces]]
+binding = "SH7NA_KV"
+id = "REPLACE_WITH_TEST_KV_ID"
