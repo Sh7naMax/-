@@ -1,22 +1,6 @@
 package com.sh7namax.admin.ui
 
 import android.net.Uri
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.sp
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -36,7 +20,7 @@ import java.io.InputStreamReader
 private fun statusArabicLabel(status: String): String = when (status) {
     "checking" -> "جاري التحقق (حدد المبلغ)"
     "ready" -> "المبلغ جاهز (بانتظار دفع العميل)"
-    "awaiting_admin" -> "بانتظار تأكيد الإدارة"
+    "awaiting_admin" -> "بانتظار التأكيد (تم الدفع من رصيد العميل)"
     "pending" -> "معلق / بانتظار المراجعة"
     "confirmed" -> "مؤكد"
     "rejected" -> "مرفوض"
@@ -69,51 +53,67 @@ fun MainAdminScreen(
     onBindSiteKeys: (targetSiteUrl: String, label: String, key: String, role: String, permissions: List<String>) -> Unit,
     onSaveWallets: (Map<String, String>) -> Unit
 ) {
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(0) }
+    val tabs = listOf(
+        "الطلبات (${snapshot.queue.size})",
+        "العملاء والكاش باك",
+        "الكتالوج",
+        "المتغيرات",
+        "السجلات",
+        "ملفات",
+        "الاتصال والمفاتيح",
+        "المحافظ"
+    )
+
     val canExecute = snapshot.link.allConnected || !snapshot.config.requireStrictTripleLink
     val context = LocalContext.current
-    val more = listOf(7 to "محافظ الإيداع", 3 to "المتغيرات والرسوم",5 to "عرض ملفات TXT",6 to "الاتصال والمفاتيح")
-    val pages = listOf(0 to "الطلبات",1 to "العملاء",2 to "الكتالوج",4 to "السجل",10 to "المزيد")
-    val symbols=listOf(Icons.Default.List,Icons.Default.Person,Icons.Default.ShoppingCart,Icons.Default.DateRange,Icons.Default.MoreVert)
-    val parent = if(more.any{it.first==selectedTab}) 10 else selectedTab
-    BackHandler(selectedTab!=0){selectedTab=if(parent==10&&selectedTab!=10)10 else 0}
-    val scheme=darkColorScheme(primary=Color(0xFFBBA4FF),onPrimary=Color(0xFF251643),primaryContainer=Color(0xFF3A2865),onPrimaryContainer=Color(0xFFE5DAFF),secondaryContainer=Color(0xFF392859),onSecondaryContainer=Color(0xFFD9CAFF),background=Color(0xFF0D0E19),surface=Color(0xFF161827),surfaceVariant=Color(0xFF1B1E30),onSurface=Color(0xFFF4F2FE),onBackground=Color(0xFFF4F2FE),onSurfaceVariant=Color(0xFFC0C2D6),outline=Color(0xFF5E5D76),error=Color(0xFFFF9B9B))
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl){
-    MaterialTheme(colorScheme=scheme){
-    Scaffold(containerColor=scheme.background,bottomBar={
-        NavigationBar(containerColor=scheme.surface,tonalElevation=0.dp){
-            pages.forEachIndexed{idx,(page,label)->
-                NavigationBarItem(selected=parent==page,onClick={selectedTab=page},
-                    icon={Icon(symbols[idx],null)},label={Text(label,maxLines=1,fontSize=11.sp)})
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "لوحة تحكم شحنة ماكس (APK)",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Button(onClick = onRefresh, enabled = !isLoading) {
+                Text(if (isLoading) "..." else "تحديث")
             }
         }
-    }) { padding ->
-    Column(Modifier.padding(padding).fillMaxSize().imePadding().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically){
-            if(parent==10 && selectedTab!=10){
-                IconButton(onClick={selectedTab=10}){ Icon(Icons.Default.ArrowForward,"رجوع") }
-                Text(more.first{it.first==selectedTab}.second,modifier=Modifier.weight(1f),fontWeight=FontWeight.Bold)
-            }else{
-                Icon(Icons.Default.Star,null,tint=scheme.primary,modifier=Modifier.size(28.dp))
-                Text("Sh7naMax",fontSize=20.sp,fontWeight=FontWeight.ExtraBold,modifier=Modifier.weight(1f))
-                TextButton(onClick={selectedTab=6}){
-                    Text(when{ !snapshot.ok->"● غير متصل";snapshot.link.allConnected->"● متصل";else->"● اتصال جزئي"},color=when{!snapshot.ok->scheme.error;snapshot.link.allConnected->mint;else->peach},fontSize=12.sp)
-                }
+
+        if (!snapshot.link.allConnected) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                Text(
+                    text = "تنبيه الاتصال الثلاثي: الموقع=${if (snapshot.link.client.online) "متصل" else "منقطع"} | الوركر=${if (snapshot.link.worker.online) "متصل" else "منقطع"} | APK=${if (snapshot.link.apk.online) "متصل" else "منقطع"}",
+                    modifier = Modifier.padding(10.dp),
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
-            IconButton(onClick=onRefresh,enabled=!isLoading){ if(isLoading) CircularProgressIndicator(Modifier.size(21.dp),strokeWidth=2.dp) else Icon(Icons.Default.Refresh,"تحديث") }
         }
-        if(statusBanner.isNotBlank() && statusBanner!="تمت المزامنة") Text(statusBanner,style=MaterialTheme.typography.bodySmall,color=if(snapshot.ok)scheme.primary else scheme.error,maxLines=3,overflow=TextOverflow.Ellipsis)
-        if(!canExecute)Text("التنفيذ متوقف لحين اكتمال الاتصال الثلاثي",color=peach,fontSize=13.sp)
-        Box(Modifier.fillMaxWidth().weight(1f)){
+
+        if (statusBanner.isNotBlank()) {
+            Text(text = statusBanner, style = MaterialTheme.typography.bodySmall)
+        }
+
+        ScrollableTabRow(selectedTabIndex = selectedTab) {
+            tabs.forEachIndexed { idx, title ->
+                Tab(
+                    selected = selectedTab == idx,
+                    onClick = { selectedTab = idx },
+                    text = { Text(title) }
+                )
+            }
+        }
+
         when (selectedTab) {
-            10 -> LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=18.dp)){
-                item { Heading("المزيد","إدارة المتجر والإعدادات") }
-                items(more){(id,title)->
-                    Surface(onClick={selectedTab=id},shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()){
-                        Row(Modifier.padding(18.dp),verticalAlignment=Alignment.CenterVertically){Text(title,modifier=Modifier.weight(1f),fontWeight=FontWeight.Bold); Icon(Icons.Default.KeyboardArrowLeft,null,tint=scheme.primary)}
-                    }
-                }
-            }
             0 -> OrdersNotificationTab(
                 orders = snapshot.queue,
                 canExecute = canExecute,
@@ -163,10 +163,6 @@ fun MainAdminScreen(
     }
 }
 
-}
-}
-}
-}
 @Composable
 private fun OrdersNotificationTab(
     orders: List<AdminOrderItem>,
@@ -176,10 +172,6 @@ private fun OrdersNotificationTab(
     onOrderReject: (String, String) -> Unit,
     onResolveOrder: (String, String, String?, Double?) -> Unit
 ) {
-    var term by rememberSaveable{mutableStateOf("")}
-    var expanded by rememberSaveable{mutableStateOf("")}
-    var filter by rememberSaveable{mutableIntStateOf(0)}
-    val filtered=orders.filter{o -> o.matches(term) && when(filter){1->o.type=="deposit";2->o.status=="checking";3->o.status=="awaiting_admin";4->o.status=="ready";else->true}}
     val perOrderAmounts = remember { mutableStateMapOf<String, String>() }
     val perOrderRejectReason = remember { mutableStateMapOf<String, String>() }
 
@@ -191,28 +183,12 @@ private fun OrdersNotificationTab(
     }
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Heading("الطلبات (${orders.size})","اضغط على طلب لمراجعة تفاصيله")
-            FindBox(term,"رقم الطلب أو العميل أو الهاتف"){term=it}
-            Filters(listOf("الكل","الإيداع","الفحص","للتأكيد","انتظار الدفع"),filter){filter=it}
-        }
-        if(filtered.isEmpty())item { Hint("لا توجد نتائج مطابقة") }
-        items(filtered, key = { it.reqId.ifBlank { it.hashCode().toString() } }) { ord ->
+        items(orders, key = { it.reqId.ifBlank { it.hashCode().toString() } }) { ord ->
             val isNewOrderFlow = ord.action == "order_create" ||
                 ord.status in setOf("checking", "ready", "awaiting_admin")
 
-            val opened=expanded==ord.reqId
-            Surface(shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,if(opened)MaterialTheme.colorScheme.primary else Color(0xFF2C2D44)),modifier=Modifier.fillMaxWidth()){
-                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
-                    Column(Modifier.fillMaxWidth().clickable{expanded=if(opened)"" else ord.reqId},verticalArrangement=Arrangement.spacedBy(6.dp)){
-                        Text(statusArabicLabel(ord.status),color=if(ord.type=="deposit")mint else peach,style=MaterialTheme.typography.bodySmall)
-                        Row {Text(ord.orderTitle(),Modifier.weight(1f),fontWeight=FontWeight.Bold);Text(ord.priceLabel(),color=MaterialTheme.colorScheme.primary)}
-                        Text(ord.username,maxLines=1,overflow=TextOverflow.Ellipsis)
-                        Row{Text("#${ord.reqId.takeLast(8)}",Modifier.weight(1f));Text(if(opened)"إخفاء التفاصيل" else "تفاصيل الطلب",color=MaterialTheme.colorScheme.primary)}
-                    }
-                    if(opened){
-                    HorizontalDivider()
-                    SelectionContainer {Column {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("طلب: ${ord.reqId}", fontWeight = FontWeight.Bold)
                     Text("الحالة: ${statusArabicLabel(ord.status)}", fontWeight = FontWeight.Bold)
                     if (ord.productName.isNotBlank()) {
@@ -237,7 +213,6 @@ private fun OrdersNotificationTab(
                         Text("البيانات: ${ord.wallet} ${ord.phone} ${ord.number}".trim())
                     }
 
-                    }}
                     if (isNewOrderFlow) {
                         if (ord.status in setOf("checking", "ready", "expired")) {
                             val amtText = perOrderAmounts[ord.reqId] ?: (if (ord.amount > 0) ord.amount.toString() else "")
@@ -322,8 +297,6 @@ private fun OrdersNotificationTab(
     }
 }
 
-}
-
 @Composable
 private fun CustomersAccountsTab(
     accounts: List<CustomerAccount>,
@@ -334,109 +307,157 @@ private fun CustomersAccountsTab(
     onCreateAccount: (String, String, Double) -> Unit,
     onExport: () -> Unit
 ) {
-    var selected by rememberSaveable {mutableStateOf("")}
-    var search by rememberSaveable {mutableStateOf("")}
-    var create by remember {mutableStateOf(false)}
-    val acc=accounts.find{it.userId==selected}
-    BackHandler(acc!=null||create){selected="";create=false}
-    if(acc==null&&!create){
-        val matches=remember(accounts,search){accounts.filter{a-> listOf(a.username,a.userId,a.displayName).any{it.contains(search.trim(),true)}}}
-        LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)){
-            item {
-                Row(verticalAlignment=Alignment.CenterVertically){
-                    Text("العملاء (${accounts.size})",Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=21.sp)
-                    TextButton(onClick=onExport){Text("تصدير")}
-                    TextButton(onClick={create=true}){Text("+ حساب")}
-                }
-                FindBox(search,"الاسم أو البريد أو معرّف العميل"){search=it}
+    var selectedUserId by remember { mutableStateOf("") }
+    var adjustAmount by remember { mutableStateOf("") }
+    var adjustNote by remember { mutableStateOf("") }
+
+    var cbAmount by remember { mutableStateOf("") }
+    var cbNote by remember { mutableStateOf("") }
+
+    var newUser by remember { mutableStateOf("") }
+    var newPass by remember { mutableStateOf("") }
+    var newInitBal by remember { mutableStateOf("0") }
+
+    val selectedAccount = accounts.find { it.userId == selectedUserId }
+
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Button(onClick = onExport, modifier = Modifier.fillMaxWidth()) {
+                Text("تصدير كل بيانات العملاء والطلبات (ملف)")
             }
-            if(matches.isEmpty())item{Hint("لا يوجد عملاء لعرضهم")}
-            items(matches,key={it.userId}){a->
-                Surface(onClick={selected=a.userId},shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()){
-                    Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-                        Row(verticalAlignment=Alignment.CenterVertically){
-                            Text(a.displayName.ifBlank{a.username},Modifier.weight(1f),fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                            Icon(Icons.Default.KeyboardArrowLeft,null,tint=MaterialTheme.colorScheme.primary)
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("إنشاء حساب جديد في القاعدة", fontWeight = FontWeight.Bold)
+                    OutlinedTextField(value = newUser, onValueChange = { newUser = it }, label = { Text("اسم المستخدم") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newPass, onValueChange = { newPass = it }, label = { Text("كلمة المرور") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newInitBal, onValueChange = { newInitBal = it }, label = { Text("رصيد ابتدائي") }, modifier = Modifier.fillMaxWidth())
+                    Button(
+                        enabled = canExecute && newUser.isNotBlank() && newPass.isNotBlank(),
+                        onClick = {
+                            val bal = newInitBal.toDoubleOrNull() ?: 0.0
+                            onCreateAccount(newUser.trim(), newPass.trim(), bal)
+                            newUser = ""
+                            newPass = ""
+                            newInitBal = "0"
                         }
-                        Text(a.username,style=MaterialTheme.typography.bodySmall)
-                        Text("الرصيد ${egp(a.balance)}   •   كاش باك ${egp(a.cashback)}",color=mint,fontSize=13.sp)
+                    ) {
+                        Text("إضافة حساب")
                     }
                 }
             }
         }
-        return
-    }
-    if(create){
-        var email by remember{mutableStateOf("")};var pass by remember{mutableStateOf("")};var amount by remember{mutableStateOf("0")}
-        Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
-            TextButton(onClick={create=false}){Text("رجوع للعملاء")}
-            Heading("إضافة حساب","يتطلب دعم إنشاء الحساب من خادم الإدارة")
-            OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),label={Text("البريد الإلكتروني")},singleLine=true)
-            OutlinedTextField(pass,{pass=it},Modifier.fillMaxWidth(),label={Text("كلمة المرور")},singleLine=true,visualTransformation=PasswordVisualTransformation())
-            AmountBox(amount,"الرصيد الابتدائي"){amount=it}
-            Button(modifier=Modifier.fillMaxWidth(),enabled=canExecute&&email.isNotBlank()&&pass.isNotBlank()&&amount.toDoubleOrNull()!=null,onClick={onCreateAccount(email.trim(),pass.trim(),amount.toDouble());create=false}){Text("إنشاء الحساب")}
-        }
-        return
-    }
-    if(acc==null)return
-    key(acc.userId){
-        var mode by remember{mutableIntStateOf(0)}
-        var value by remember{mutableStateOf("")};var note by remember{mutableStateOf("")}
-        var confirm by remember(acc.balance,acc.cashback){mutableStateOf(false)}
-        val ops=listOf("إضافة رصيد","خصم رصيد","إضافة كاش باك","خصم كاش باك","نقل مبلغ من الكاش باك للرصيد","نقل كل الكاش باك للرصيد","تصفير الكاش باك")
-        val amount=if(mode>=5)acc.cashback else value.toDoubleOrNull()?:0.0
-        val ok=canExecute&&amount>0.0 && when(mode){1->amount<=acc.balance;3,4->amount<=acc.cashback;else->true}
-        Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
-            TextButton(onClick={selected=""}){Text("رجوع للعملاء")}
-            SelectionContainer{Heading(acc.username,acc.userId)}
-            Surface(shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()){
-                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    Fact("الرصيد الحالي",egp(acc.balance));Fact("الكاش باك",egp(acc.cashback))
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("تعديل رصيد عميل (ID: ${selectedUserId.ifBlank { "اختر عميلاً" }})", fontWeight = FontWeight.Bold)
+                    OutlinedTextField(value = selectedUserId, onValueChange = { selectedUserId = it }, label = { Text("ID العميل") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = adjustAmount, onValueChange = { adjustAmount = it }, label = { Text("المبلغ") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = adjustNote, onValueChange = { adjustNote = it }, label = { Text("ملاحظة") }, modifier = Modifier.fillMaxWidth())
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            enabled = canExecute && selectedUserId.isNotBlank() && (adjustAmount.toDoubleOrNull() ?: 0.0) > 0.0,
+                            onClick = {
+                                onAdjustBalance(selectedUserId.trim(), "add", adjustAmount.toDouble(), adjustNote)
+                                adjustAmount = ""
+                            }
+                        ) { Text("إضافة رصيد +") }
+                        OutlinedButton(
+                            enabled = canExecute && selectedUserId.isNotBlank() && (adjustAmount.toDoubleOrNull() ?: 0.0) > 0.0,
+                            onClick = {
+                                onAdjustBalance(selectedUserId.trim(), "deduct", adjustAmount.toDouble(), adjustNote)
+                                adjustAmount = ""
+                            }
+                        ) { Text("خصم رصيد -") }
+                    }
                 }
             }
-            Choice("العملية",mode.toString(),ops.indices.associate{it.toString() to ops[it]}){mode=it.toInt();value="";note=""}
-            if(mode<5)AmountBox(value,"المبلغ بالجنيه"){value=it}
-            OutlinedTextField(note,{note=it},Modifier.fillMaxWidth(),label={Text("ملاحظة (اختياري)")})
-            if(amount>0&&!ok&&canExecute)Text("المبلغ يتجاوز المتاح",color=peach)
-            Button(onClick={confirm=true},enabled=ok,modifier=Modifier.fillMaxWidth()){Text("مراجعة العملية")}
         }
-        if(confirm)ConfirmAction(ops[mode],"${acc.username}\n${acc.userId}\nالمبلغ: ${egp(amount)}\n$note",ok,{confirm=false}){
-            when(mode){
-                0,1->onAdjustBalance(acc.userId,if(mode==0)"add" else "deduct",amount,note)
-                2,3->onAdjustCashback(acc.userId,if(mode==2)"add" else "deduct",amount,note)
-                4,5->onTransferCashback(acc.userId,if(mode==5)null else amount,mode==5,note)
-                6->onAdjustCashback(acc.userId,"set",0.0,note)
-            }
-            confirm=false;value="";note="";mode=0
-        }
-    }
-}
 
-private val mint=Color(0xFF62E1C0)
-private val peach=Color(0xFFFFB293)
-private fun egp(amount:Double)=String.format(java.util.Locale.US,"%.2f ج.م",amount)
-private fun AdminOrderItem.matches(q:String)=listOf(reqId,userId,username,number,phone,wallet,productName).any{it.contains(q.trim(),true)}
-private fun AdminOrderItem.orderTitle()=if(type=="deposit")"إيداع محفظة" else productName.ifBlank{ "طلب خدمة" }
-private fun AdminOrderItem.priceLabel()=when{type=="deposit"->egp(net);total>0->egp(total);amount>0->egp(amount);else->"لم يُحدّد"}
-@Composable private fun Fact(label:String,detail:String){
-    Row(Modifier.fillMaxWidth()){Text(label,Modifier.weight(1f));Text(detail,fontWeight=FontWeight.Bold,color=mint)}
-}
-@Composable private fun Hint(v:String){Text(v,Modifier.padding(vertical=18.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)}
-@Composable private fun Heading(title:String,small:String){Column {Text(title,fontWeight=FontWeight.Bold,fontSize=20.sp);Text(small,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}
-@Composable private fun Filters(labels:List<String>,choice:Int,pick:(Int)->Unit){
-    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        labels.forEachIndexed{i,v->FilterChip(selected=i==choice,onClick={pick(i)},label={Text(v)})}
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "إدارة الكاش باك ونقله للرصيد" +
+                            (selectedAccount?.let { " — المتاح: ${it.cashback}" } ?: ""),
+                        fontWeight = FontWeight.Bold
+                    )
+                    OutlinedTextField(
+                        value = cbAmount,
+                        onValueChange = { cbAmount = it },
+                        label = { Text("مبلغ الكاش باك") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = cbNote,
+                        onValueChange = { cbNote = it },
+                        label = { Text("ملاحظة الكاش باك (اختياري)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            enabled = canExecute && selectedUserId.isNotBlank(),
+                            onClick = {
+                                onTransferCashback(selectedUserId.trim(), null, true, cbNote)
+                                cbAmount = ""
+                            }
+                        ) { Text("نقل كل الكاش باك للرصيد") }
+                        OutlinedButton(
+                            enabled = canExecute && selectedUserId.isNotBlank() && (cbAmount.toDoubleOrNull() ?: 0.0) > 0.0,
+                            onClick = {
+                                onTransferCashback(selectedUserId.trim(), cbAmount.toDouble(), false, cbNote)
+                                cbAmount = ""
+                            }
+                        ) { Text("نقل مبلغ للرصيد") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            enabled = canExecute && selectedUserId.isNotBlank() && (cbAmount.toDoubleOrNull() ?: 0.0) > 0.0,
+                            onClick = {
+                                onAdjustCashback(selectedUserId.trim(), "add", cbAmount.toDouble(), cbNote)
+                                cbAmount = ""
+                            }
+                        ) { Text("إضافة كاش باك +") }
+                        OutlinedButton(
+                            enabled = canExecute && selectedUserId.isNotBlank() && (cbAmount.toDoubleOrNull() ?: 0.0) > 0.0,
+                            onClick = {
+                                onAdjustCashback(selectedUserId.trim(), "deduct", cbAmount.toDouble(), cbNote)
+                                cbAmount = ""
+                            }
+                        ) { Text("خصم كاش باك -") }
+                        OutlinedButton(
+                            enabled = canExecute && selectedUserId.isNotBlank(),
+                            onClick = {
+                                onAdjustCashback(selectedUserId.trim(), "set", 0.0, cbNote)
+                                cbAmount = ""
+                            }
+                        ) { Text("تصفير") }
+                    }
+                }
+            }
+        }
+
+        items(accounts, key = { it.userId }) { acc ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("${acc.username} (${acc.userId})", fontWeight = FontWeight.Bold)
+                        Text("الرصيد: ${acc.balance} | كاش باك: ${acc.cashback}")
+                    }
+                    Button(onClick = { selectedUserId = acc.userId }) {
+                        Text("اختيار")
+                    }
+                }
+            }
+        }
     }
-}
-@Composable private fun FindBox(text:String,hint:String,onChange:(String)->Unit){
-    OutlinedTextField(value=text,onValueChange=onChange,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),singleLine=true,
-        leadingIcon={Icon(Icons.Default.Search,null)},placeholder={Text(hint,fontSize=13.sp)},trailingIcon={if(text.isNotBlank())IconButton(onClick={onChange("")}){Icon(Icons.Default.Close,"مسح البحث")}})
-}
-@Composable private fun AmountBox(value:String,label:String,change:(String)->Unit){
-    OutlinedTextField(value=value,onValueChange={v->val normalized=v.map{if(it.isDigit())it.digitToInt().digitToChar() else if(it=='٫'||it==',')'.' else it}.joinToString("");if(Regex("[0-9]{0,8}(\\.[0-9]{0,2})?").matches(normalized))change(normalized)},modifier=Modifier.fillMaxWidth(),singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),label={Text(label)})
-}
-@Composable private fun ConfirmAction(title:String,detail:String,enabled:Boolean,dismiss:()->Unit,commit:()->Unit){
-    AlertDialog(onDismissRequest=dismiss,title={Text(title)},text={Text(if(enabled)detail else "القرار لم يعد متاحًا. راجع حالة الطلب والاتصال.")},confirmButton={Button(enabled=enabled,onClick=commit){Text("تأكيد")}},dismissButton={TextButton(onClick=dismiss){Text("إلغاء")}})
 }
 
 @Composable
@@ -621,14 +642,8 @@ private fun ConfigVariablesTab(
 
 @Composable
 private fun LedgerHistoryTab(entries: List<AdminOrderItem>) {
-    var q by rememberSaveable{mutableStateOf("")}
-    var filter by rememberSaveable{mutableIntStateOf(0)}
-    val rows=entries.filter{it.matches(q)&&(filter==0||it.status==listOf("","confirmed","rejected","expired")[filter])}
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Heading("سجل الطلبات","${rows.size} من ${entries.size} طلبًا محمّلًا") }
-        item { FindBox(q,"ابحث بالطلب أو العميل"){q=it};Filters(listOf("الكل","مؤكد","مرفوض","منتهي"),filter){filter=it} }
-        if(rows.isEmpty()) item { Hint("لا توجد نتائج") }
-        items(rows) { it ->
+        items(entries) { it ->
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text("${it.reqId} • ${it.productName.ifBlank { it.type.ifBlank { it.action } }} • ${statusArabicLabel(it.status)}", fontWeight = FontWeight.Bold)
@@ -745,7 +760,7 @@ private fun TripleLinkAndKeysTab(
                     Text("ربط الوركر واستخراج مفاتيح فرعية محددة الوظائف", fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = workerUrl, onValueChange = onWorkerUrlChange, label = { Text("رابط Cloudflare Worker") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = siteUrl, onValueChange = onSiteUrlChange, label = { Text("رابط الموقع / معرف الفرع المستهدف") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(visualTransformation=PasswordVisualTransformation(),singleLine=true,value = adminKey, onValueChange = onAdminKeyChange, label = { Text("مفتاح الربط / التحكم") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = adminKey, onValueChange = onAdminKeyChange, label = { Text("مفتاح الربط / التحكم") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = bindLabel, onValueChange = { bindLabel = it }, label = { Text("اسم الربط / الموظف") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = bindRole, onValueChange = { bindRole = it }, label = { Text("الدور (admin / operator / orders / customers)") }, modifier = Modifier.fillMaxWidth())
 
@@ -861,11 +876,4 @@ private fun shareExport(context: android.content.Context, snapshot: AdminSnapsho
         putExtra(android.content.Intent.EXTRA_TEXT, buildExportText(snapshot))
     }
     context.startActivity(android.content.Intent.createChooser(intent, "حفظ / مشاركة الملف"))
-}
-
-@Composable private fun Choice(label:String,key:String,options:Map<String,String>,select:(String)->Unit){
-    var expanded by remember { mutableStateOf(false) }
-    Box { OutlinedButton(onClick={expanded=true}){Text("$label: ${options[key]} ▾")}
-        DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){options.forEach{(k,v)->DropdownMenuItem(text={Text(v)},onClick={select(k);expanded=false})}}
-    }
 }
