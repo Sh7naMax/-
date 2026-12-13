@@ -1,0 +1,2821 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title id="site-title">متجر الحويطي | الخدمات</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
+        html, body { max-width: 100vw; overflow-x: hidden; scroll-padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
+        body {
+            font-family: 'Cairo', system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+            background-color: #0a0a0a;
+            color: #ffffff;
+            margin: 0;
+            overflow-x: hidden;
+            padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+        }
+        .gold-text { color: #3B82F6; }
+        .gold-bg { background-color: #3B82F6; }
+        .gold-bg.text-black, button.gold-bg { color: #ffffff !important; }
+        /* ألوان الأصفر (Tailwind) → أزرق */
+        .text-yellow-300 { color: #93C5FD !important; }
+        .text-yellow-400 { color: #60A5FA !important; }
+        .bg-yellow-600 { background-color: #2563EB !important; }
+        .bg-yellow-500\/20, .bg-yellow-600\/20 { background-color: rgba(59, 130, 246, 0.2) !important; }
+        .hover\:bg-yellow-600\/30:hover { background-color: rgba(59, 130, 246, 0.3) !important; }
+        .border-yellow-400, .border-yellow-500, .border-yellow-600 { border-color: #3B82F6 !important; }
+        .border-yellow-600\/40, .border-yellow-600\/50 { border-color: rgba(59, 130, 246, 0.45) !important; }
+        .focus\:border-yellow-600:focus { border-color: #3B82F6 !important; }
+        .site-name-white { color: #ffffff; }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(59, 130, 246, 0.22);
+            transition: 0.22s ease;
+        }
+        .glass-card:hover { border-color: #3B82F6; transform: translateY(-3px); }
+        .coming-soon { opacity: 0.4; pointer-events: none; position: relative; }
+        .coming-soon::after { content: "قريباً"; position: absolute; top: 10px; right: 10px; background: #3B82F6; color: black; padding: 2px 10px; font-size: 12px; transform: rotate(15deg); font-weight: bold; }
+        .cart-sidebar { position: fixed; left: -100%; top: 0; width: 350px; max-width: 92vw; height: 100%; background: #111; z-index: 1000; transition: 0.5s; box-shadow: 5px 0 20px rgba(0,0,0,0.8); }
+        .cart-sidebar.active { left: 0; }
+        /* المرحلة 1: إخفاء العملة والسلة (العناصر لسه موجودة عشان الـ JS ما يتكسرش) */
+        #currency, #header-cart-btn, #floating-cart-btn, #cart-sidebar { display: none !important; }
+    /* العميل يشوف الإجمالي بس: مفيش نسب ولا رسوم ولا مجموع فرعي */
+    div:has(> #checkout-subtotal-val), div:has(> #checkout-fee-val), div:has(> #shipping-fee-display), div:has(> #subtotal) { display: none !important; }
+    p.cashback-percent-note { display: none !important; }
+    #cat-btn-bank, #cat-btn-crypto, #bank-options, #crypto-options { display: none !important; }
+        .loading-screen { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.98); z-index: 2000; flex-direction: column; align-items: center; justify-content: center; }
+        .floating-cart-btn { position: fixed; bottom: 20px; left: 20px; z-index: 950; box-shadow: 0 10px 25px rgba(59, 130, 246, 0.35); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+        /* تنسيق قسم الخدمات المدمج بنفس السيم الذهبي الداكن والمتناسق */
+        .svc-panel {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(59, 130, 246, 0.25);
+            border-radius: 20px;
+            padding: 18px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+        }
+        .svc-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding-bottom: 14px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .svc-bar-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .svc-bar-title h2, .svc-bar-title h3 {
+            font-size: 1.15rem;
+            font-weight: 800;
+            color: #ffffff;
+        }
+        .svc-tag {
+            font-size: 0.75rem;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: rgba(59, 130, 246, 0.16);
+            color: #60A5FA;
+            border: 1px solid rgba(59, 130, 246, 0.35);
+            font-weight: 700;
+        }
+        .svc-toggle-group {
+            display: inline-flex;
+            gap: 4px;
+            background: #111111;
+            padding: 4px;
+            border-radius: 12px;
+            border: 1px solid #27272a;
+        }
+        .svc-toggle-btn {
+            padding: 6px 14px;
+            border-radius: 8px;
+            border: none;
+            background: transparent;
+            color: #9ca3af;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.16s ease;
+        }
+        .svc-toggle-btn.active {
+            background: #3B82F6;
+            color: #000000;
+        }
+        .svc-layout-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+            width: 100%;
+        }
+        .svc-layout-rows {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            width: 100%;
+        }
+        .svc-tile-btn {
+            width: 100%;
+            text-align: right;
+            padding: 16px;
+            border-radius: 14px;
+            border: 1px solid rgba(59, 130, 246, 0.22);
+            background: rgba(17, 17, 17, 0.85);
+            color: #ffffff;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px;
+            transition: 0.18s ease;
+        }
+        .svc-tile-btn:hover:not(:disabled) {
+            border-color: #3B82F6;
+            background: rgba(59, 130, 246, 0.08);
+            transform: translateY(-2px);
+        }
+        .svc-tile-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .svc-tile-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .svc-tile-title {
+            font-size: 0.98rem;
+            font-weight: 700;
+            color: #ffffff;
+            line-height: 1.45;
+        }
+        .svc-tile-sub {
+            font-size: 0.82rem;
+            color: #9ca3af;
+            line-height: 1.55;
+        }
+        .svc-tier-badge {
+            font-size: 0.72rem;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-weight: 800;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .svc-tier-badge.free {
+            background: rgba(16, 185, 129, 0.16);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+        }
+        .svc-tier-badge.paid {
+            background: rgba(59, 130, 246, 0.18);
+            color: #60A5FA;
+            border: 1px solid rgba(59, 130, 246, 0.38);
+        }
+        .svc-tiles-grid, .svc-dir-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+            width: 100%;
+        }
+        .svc-dir-card {
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            border-radius: 14px;
+            padding: 14px 16px;
+            background: rgba(17, 17, 17, 0.85);
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .svc-dir-card strong { font-size: 0.95rem; color: #ffffff; }
+        .svc-dir-phone {
+            margin-top: 4px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: #60A5FA;
+            direction: ltr;
+            text-align: right;
+        }
+        .svc-choice-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+        .svc-choice-btn {
+            padding: 8px 14px;
+            border-radius: 10px;
+            border: 1px solid #374151;
+            background: #111111;
+            color: #e5e7eb;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.16s ease;
+        }
+        .svc-choice-btn:hover { border-color: #3B82F6; color: #ffffff; }
+        .svc-choice-btn.active {
+            background: #3B82F6;
+            color: #000000;
+            border-color: #3B82F6;
+        }
+        .svc-field { margin-bottom: 14px; }
+        .svc-field label {
+            display: block;
+            font-size: 0.86rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+            color: #e5e7eb;
+        }
+        .svc-field input, .svc-field select {
+            width: 100%;
+            padding: 11px 12px;
+            border-radius: 10px;
+            border: 1px solid #374151;
+            font-size: 0.92rem;
+            font-family: inherit;
+            color: #ffffff;
+            background: #050505;
+            outline: none;
+        }
+        .svc-field input:focus, .svc-field select:focus { border-color: #3B82F6; }
+        .svc-primary-btn {
+            padding: 11px 18px;
+            border-radius: 10px;
+            border: none;
+            background: #3B82F6;
+            color: #000000;
+            font-size: 0.9rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: 0.16s ease;
+        }
+        .svc-primary-btn:hover { background: #3B82F6; }
+        .svc-msg-box {
+            margin-top: 14px;
+            padding: 12px 14px;
+            border-radius: 10px;
+            font-size: 0.86rem;
+            line-height: 1.6;
+            background: #111111;
+            border: 1px solid #374151;
+            color: #e5e7eb;
+        }
+        .svc-msg-box.ok {
+            background: rgba(16, 185, 129, 0.14);
+            color: #6ee7b7;
+            border-color: rgba(16, 185, 129, 0.4);
+        }
+        .svc-msg-box.err {
+            background: rgba(239, 68, 68, 0.14);
+            color: #fca5a5;
+            border-color: rgba(239, 68, 68, 0.4);
+        }
+        @media (max-width: 720px) {
+            .svc-panel { padding: 14px; border-radius: 16px; }
+            .svc-layout-grid, .svc-tiles-grid, .svc-dir-grid { gap: 10px; }
+            .svc-tile-btn { padding: 12px; border-radius: 12px; }
+            .svc-tile-title { font-size: 0.88rem; }
+            .svc-tile-sub { font-size: 0.76rem; }
+        }
+        @media (max-width: 480px) {
+            .svc-tiles-grid, .svc-dir-grid { grid-template-columns: 1fr; gap: 10px; }
+            .svc-choice-btn { flex: 1 1 auto; text-align: center; }
+            .svc-primary-btn { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+<nav class="p-3 md:p-4 border-b border-gray-800 sticky top-0 bg-[#0a0a0a] z-50 space-y-2.5">
+    <div class="text-center">
+        <h1 id="site-name-header" onclick="showHomeView()" class="text-lg sm:text-xl md:text-2xl font-bold italic tracking-tighter uppercase cursor-pointer inline-block">
+            <span class="site-name-white">متجر</span> <span class="gold-text">الحويطي</span>
+        </h1>
+    </div>
+
+    <div class="flex items-center justify-center gap-2 sm:gap-3 flex-wrap">
+        <button onclick="openAccountMenu()" title="الحساب" class="bg-gray-900 border border-gray-700 text-gray-200 px-2.5 py-1 rounded-xl shrink-0"><i class="fas fa-user-circle text-base"></i></button>
+        <button onclick="openBalanceSection()" class="bg-yellow-600/20 hover:bg-yellow-600/30 border border-yellow-600/50 text-yellow-400 px-2.5 py-1 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 shrink-0">
+            <i class="fas fa-wallet"></i>
+            <span>الرصيد</span>
+            <span id="nav-balance-val" class="bg-yellow-600 text-black px-1.5 py-0.5 rounded-lg text-[11px] font-bold">0</span>
+        </button>
+
+        <a id="header-support-whatsapp" href="https://wa.me/201016951659" target="_blank" rel="noopener" class="bg-green-600 hover:bg-green-700 text-white px-2.5 py-1 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1 shrink-0">
+            <i class="fab fa-whatsapp"></i> الدعم الفني
+        </a>
+
+        <select id="currency" onchange="updateCurrency()" class="bg-black border border-gray-700 text-xs sm:text-sm rounded-xl px-2 py-1 shrink-0">
+            <option value="EGP">EGP</option><option value="SAR">SAR</option><option value="USD">USD</option>
+        </select>
+
+        <div id="header-cart-btn" class="relative cursor-pointer flex items-center justify-center bg-gray-900 border border-gray-700 px-2.5 py-1 rounded-xl shrink-0" onclick="toggleCart(true)">
+            <i class="fas fa-shopping-cart text-base sm:text-lg gold-text"></i>
+            <span id="cart-count" class="mr-1.5 bg-red-600 text-white text-[11px] rounded-full px-1.5 py-0.5 font-bold leading-none">0</span>
+        </div>
+    </div>
+</nav>
+
+<main id="app" class="p-3 sm:p-4 md:p-8 max-w-6xl mx-auto w-full">
+    <div id="balance-view" class="hidden w-full max-w-xl mx-auto">
+        <div id="account-auth-box" class="glass-card p-4 sm:p-6 rounded-3xl">
+            <button onclick="showHomeView()" class="mb-5 text-gray-400 hover:text-white flex items-center gap-2 text-xs">
+                <i class="fas fa-arrow-right"></i> العودة
+            </button>
+
+            <div class="flex gap-2 mb-6">
+                <button id="tab-register" onclick="switchAuthTab('register')" class="flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm gold-bg text-black">إنشاء حساب جديد</button>
+                <button id="tab-login" onclick="switchAuthTab('login')" class="flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-gray-900 text-gray-300 border border-gray-700">تسجيل دخول</button>
+            </div>
+
+            <div id="register-form" class="space-y-4">
+                <p class="text-xs text-gray-400">أنشئ حسابك وابدأ.</p>
+                <input type="text" id="reg-username" placeholder="اسم المستخدم (Username)" class="w-full bg-black border border-gray-700 p-3.5 rounded-xl text-sm outline-none focus:border-yellow-600">
+                <input type="password" id="reg-password" placeholder="كلمة المرور (Password)" class="w-full bg-black border border-gray-700 p-3.5 rounded-xl text-sm outline-none focus:border-yellow-600">
+                <button onclick="createAccountInDb()" class="w-full gold-bg text-black font-bold py-3.5 rounded-xl text-sm">إنشاء الحساب</button>
+                <div id="reg-feedback" class="text-xs font-bold min-h-[20px]"></div>
+            </div>
+
+            <div id="login-form" class="hidden space-y-4">
+                <p class="text-xs text-gray-400">ادخل باسم المستخدم وكلمة المرور للوصول لرصيدك وبياناتك.</p>
+                <input type="text" id="login-username" placeholder="اسم المستخدم (Username)" class="w-full bg-black border border-gray-700 p-3.5 rounded-xl text-sm outline-none focus:border-yellow-600">
+                <input type="password" id="login-password" placeholder="كلمة المرور (Password)" class="w-full bg-black border border-gray-700 p-3.5 rounded-xl text-sm outline-none focus:border-yellow-600">
+                <button onclick="loginAccountFromDb()" class="w-full bg-white text-black font-bold py-3.5 rounded-xl text-sm">دخول إلى الحساب</button>
+                <div id="login-feedback" class="text-xs font-bold text-red-400 min-h-[20px]"></div>
+            </div>
+        </div>
+
+        <div id="account-wallet-box" class="hidden glass-card p-4 sm:p-6 rounded-3xl space-y-5">
+            <div class="flex justify-between items-center gap-2">
+                <button onclick="showHomeView()" class="text-gray-400 hover:text-white flex items-center gap-2 text-xs">
+                    <i class="fas fa-arrow-right"></i> العودة
+                </button>
+                <button onclick="logoutAccount()" class="text-xs bg-gray-900 border border-gray-700 px-3 py-1.5 rounded-xl text-gray-300 hover:text-white">خروج</button>
+            </div>
+
+            <div class="bg-black/60 p-4 rounded-2xl border border-gray-800">
+                <p class="text-xs text-gray-400 truncate">المستخدم: <span id="active-username" class="text-white font-bold"></span></p>
+                <p class="text-xs text-yellow-400 font-bold mt-1">ID الحساب: <span id="active-userid" class="select-all"></span></p>
+            </div>
+
+            <div class="bg-black/60 p-5 rounded-2xl border border-gray-800 flex items-center justify-between gap-3">
+                <div class="text-right min-w-0">
+                    <p class="text-xs text-gray-400 mb-1">الرصيد</p>
+                    <p id="wallet-balance-amount" class="text-xl sm:text-2xl font-bold gold-text truncate">0.00 EGP</p>
+                </div>
+                <button onclick="refreshBalanceView(true)" class="text-xs bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 px-3.5 py-2.5 rounded-xl font-bold shrink-0">
+                    <i class="fas fa-sync-alt ml-1"></i> تحديث
+                </button>
+            </div>
+
+            <button onclick="openBalanceScreen('screen-deposit-amount')" class="w-full gold-bg text-black font-bold py-4 rounded-2xl text-sm">
+                إضافة رصيد
+            </button>
+
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="openBalanceScreen('screen-cashback')" class="glass-card p-3.5 rounded-2xl text-center">
+                    <p class="font-bold text-xs sm:text-sm gold-text">كاش باك</p>
+                    <p id="cashback-summary-val" class="text-[11px] text-gray-300 mt-1 truncate">0.00 EGP</p>
+                </button>
+                <button onclick="openBalanceScreen('screen-details')" class="glass-card p-3.5 rounded-2xl text-center">
+                    <p class="font-bold text-xs sm:text-sm gold-text">تفاصيل الرصيد</p>
+                    <p class="text-[11px] text-gray-300 mt-1">العمليات (+ / -)</p>
+                </button>
+            </div>
+        </div>
+
+        <div id="screen-deposit-amount" class="hidden glass-card p-4 sm:p-6 rounded-3xl space-y-5">
+            <button onclick="openBalanceScreen('account-wallet-box')" class="text-gray-400 hover:text-white flex items-center gap-2 text-xs">
+                <i class="fas fa-arrow-right"></i> رجوع
+            </button>
+
+            <h3 class="text-lg font-bold gold-text">إضافة رصيد</h3>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs text-gray-300 font-bold mb-2">الرصيد الصافي (من 5 إلى 10,000 EGP)</label>
+                    <input type="number" id="net-deposit-input" oninput="calcPaidBalance()" placeholder="مثال: 100" class="w-full bg-black border border-gray-700 p-3.5 rounded-xl text-white font-bold outline-none focus:border-yellow-600">
+                </div>
+                <div>
+                    <label class="block text-xs text-yellow-400 font-bold mb-2">الرصيد المدفوع</label>
+                    <input type="text" id="paid-deposit-output" readonly value="0" class="w-full bg-black border border-gray-800 p-3.5 rounded-xl gold-text font-bold outline-none">
+                </div>
+            </div>
+
+            <button onclick="goToPaymentMethodsScreen()" class="w-full bg-white text-black font-bold py-3.5 rounded-xl text-sm">
+                تأكيد
+            </button>
+        </div>
+
+        <div id="screen-payment-methods" class="hidden glass-card p-4 sm:p-6 rounded-3xl space-y-5">
+            <button onclick="openBalanceScreen('screen-deposit-amount')" class="text-gray-400 hover:text-white flex items-center gap-2 text-xs">
+                <i class="fas fa-arrow-right"></i> رجوع
+            </button>
+
+            <p class="text-sm font-bold gold-text">طرق الدفع المتاحة</p>
+
+            <div class="grid grid-cols-3 gap-2">
+                <button id="cat-btn-ewallet" onclick="selectPaymentCategory('ewallet')" class="p-2.5 rounded-xl bg-yellow-600/20 border border-yellow-500 text-yellow-300 text-[11px] sm:text-xs font-bold">
+                    محفظة إلكترونية
+                </button>
+                <button id="cat-btn-bank" onclick="selectPaymentCategory('bank')" class="p-2.5 rounded-xl bg-gray-900/60 border border-gray-800 text-gray-500 text-[11px] sm:text-xs font-bold">
+                    حساب بنكي
+                </button>
+                <button id="cat-btn-crypto" onclick="selectPaymentCategory('crypto')" class="p-2.5 rounded-xl bg-gray-900/60 border border-gray-800 text-gray-500 text-[11px] sm:text-xs font-bold">
+                    عملات رقمية
+                </button>
+            </div>
+
+            <div id="ewallet-options" class="bg-gray-900/90 p-4 rounded-2xl border border-gray-800 space-y-3">
+                <label class="block text-xs font-bold text-gray-300">اختر شركة المحفظة الإلكترونية:</label>
+                <select id="ewallet-provider" onchange="updateEwalletInstructionHint()" class="w-full bg-black border border-gray-700 p-3 rounded-xl text-xs font-bold text-white outline-none focus:border-yellow-600">
+                    <option value="">جاري تحميل المحافظ...</option>
+                </select>
+                <p id="ewallet-instruction-hint" class="hidden"></p>
+            </div>
+
+            <div id="bank-options" class="hidden bg-gray-900/90 p-4 rounded-2xl border border-gray-800 space-y-2 text-center">
+                <p class="text-xs font-bold text-gray-400">الحسابات البنكية غير مفعلة حالياً</p>
+                <p class="text-[11px] text-gray-500">يرجى استخدام المحفظة الإلكترونية لإتمام الإيداع الفوري.</p>
+            </div>
+
+            <div id="crypto-options" class="hidden bg-gray-900/90 p-4 rounded-2xl border border-gray-800 space-y-2 text-center">
+                <p class="text-xs font-bold text-gray-400">العملات الرقمية غير مفعلة حالياً</p>
+                <p class="text-[11px] text-gray-500">يرجى استخدام المحفظة الإلكترونية لإتمام الإيداع الفوري.</p>
+            </div>
+
+            <div id="ewallet-checkout-form" class="space-y-4 pt-2">
+                <div id="receive-number-box" class="hidden bg-black/60 p-4 rounded-2xl border border-gray-800 text-center space-y-2">
+                    <p class="text-xs text-gray-300">حوّل المبلغ على الرقم ده:</p>
+                    <p id="receive-number" class="text-xl font-bold gold-text tracking-widest" dir="ltr"></p>
+                </div>
+                <button id="transfer-done-btn" onclick="showSenderStep()" class="hidden w-full bg-white text-black font-extrabold py-3.5 rounded-2xl text-sm">حوّلت المبلغ</button>
+                <div id="sender-step" class="hidden space-y-4">
+                <div>
+                    <label class="block text-xs font-bold mb-1">رقم المحفظة اللي حولت منها (11 رقم بالظبط):</label>
+                    <input type="tel" inputmode="numeric" id="balance-sender-wallet" maxlength="11" oninput="this.value=this.value.replace(/\D/g,'').slice(0,11)" placeholder="010XXXXXXXX" class="w-full bg-black border border-gray-700 p-3.5 rounded-xl text-sm outline-none">
+                </div>
+                <button onclick="startSha7nawyPayment()" class="w-full gold-bg text-black font-extrabold py-4 rounded-2xl text-sm">
+                    تأكيد الدفع
+                </button>
+                </div>
+                <div id="balance-method-error" class="text-xs font-bold text-red-400 min-h-[20px]"></div>
+            </div>
+        </div>
+
+        <div id="screen-gateway-pending" class="hidden glass-card p-5 sm:p-6 rounded-3xl space-y-5 text-center">
+            <div class="w-16 h-16 mx-auto rounded-full bg-yellow-500/20 border border-yellow-400 flex items-center justify-center text-yellow-400 text-2xl animate-pulse">
+                <i class="fas fa-mobile-screen-button"></i>
+            </div>
+
+            <div class="space-y-1">
+                <h3 class="text-lg sm:text-xl font-bold gold-text">جاري التأكيد</h3>
+                <p id="gateway-instruction-text" class="text-xs sm:text-sm font-bold text-emerald-400 leading-relaxed">
+                    العملية مستمرة — جاري انتظار رد التأكيد أو الرفض خلال 15 دقيقة
+                </p>
+            </div>
+
+            <div class="bg-black/70 border border-yellow-600/40 rounded-2xl p-4 space-y-2">
+                <p class="hidden">الوقت المتبقي للتأكيد</p>
+                <p id="gateway-countdown" class="text-3xl font-extrabold gold-text tracking-wider">15:00</p>
+                <p id="gateway-ref-display" class="text-[11px] text-gray-400 select-all">المرجع: ---</p>
+            </div>
+
+            <p id="gateway-status-msg" class="text-xs font-bold text-gray-300 min-h-[20px]">
+                العملية قيد المتابعة تلقائياً حتى وصول الرد أو انتهاء الـ 15 دقيقة.
+            </p>
+        </div>
+
+        <div id="screen-cashback" class="hidden glass-card p-4 sm:p-6 rounded-3xl space-y-4">
+            <button onclick="openBalanceScreen('account-wallet-box')" class="text-gray-400 hover:text-white flex items-center gap-2 text-xs">
+                <i class="fas fa-arrow-right"></i> رجوع
+            </button>
+            <h3 class="text-lg font-bold gold-text">كاش باك</h3>
+            <div class="bg-black/60 p-5 rounded-2xl border border-gray-800 space-y-2 text-center">
+                <p class="text-xs text-gray-400">رصيد الكاش باك الحالي</p>
+                <p id="cashback-exact-val" class="text-2xl font-bold text-emerald-400">0.00 EGP</p>
+                <p class="text-xs text-gray-500 cashback-percent-note">نسبة الكاش باك المحددة مبدئياً: 0.25%</p>
+            </div>
+        </div>
+
+        <div id="screen-details" class="hidden glass-card p-4 sm:p-6 rounded-3xl space-y-4">
+            <button onclick="openBalanceScreen('account-wallet-box')" class="text-gray-400 hover:text-white flex items-center gap-2 text-xs">
+                <i class="fas fa-arrow-right"></i> رجوع
+            </button>
+            <h3 class="text-lg font-bold gold-text">تفاصيل الرصيد</h3>
+            <div id="balance-ledger-items" class="space-y-2 text-xs max-h-96 overflow-y-auto"></div>
+        </div>
+
+        <div id="screen-gateway-approved" class="hidden glass-card p-6 rounded-3xl text-center space-y-5">
+            <div class="w-16 h-16 mx-auto rounded-full bg-emerald-500/20 border border-emerald-400 flex items-center justify-center text-emerald-400 text-2xl">
+                <i class="fas fa-check"></i>
+            </div>
+            <h3 id="gateway-approved-title" class="text-xl font-bold text-emerald-400">تم الشحن</h3>
+            <button onclick="acknowledgeGatewayApproved()" class="w-full gold-bg text-black font-extrabold py-3.5 rounded-2xl text-sm">
+                تم
+            </button>
+        </div>
+
+        <div id="screen-gateway-retry" class="hidden glass-card p-6 rounded-3xl text-center space-y-5">
+            <div class="w-16 h-16 mx-auto rounded-full bg-red-500/20 border border-red-400 flex items-center justify-center text-red-400 text-2xl">
+                <i class="fas fa-redo"></i>
+            </div>
+            <h3 id="gateway-retry-text" class="text-lg sm:text-xl font-bold text-red-400 leading-relaxed">انتهت مدة التأكيد</h3>
+            <button onclick="acknowledgeGatewayRetry()" class="w-full bg-white text-black font-extrabold py-3.5 rounded-2xl text-sm">
+                إعادة المحاولة
+            </button>
+        </div>
+
+        <div id="account-settings-box" class="hidden glass-card p-6 rounded-3xl space-y-4">
+            <h3 class="text-lg font-bold gold-text text-center">إعدادات الحساب</h3>
+            <div>
+                <label class="block text-xs font-bold mb-1">ID الحساب:</label>
+                <input type="text" id="set-userid" readonly class="w-full bg-gray-900 border border-gray-800 p-3 rounded-xl text-sm text-gray-400 outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-bold mb-1">الاسم (تقدر تغيّره براحتك):</label>
+                <input type="text" id="set-display-name" class="w-full bg-black border border-gray-700 p-3 rounded-xl text-sm outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-bold mb-1">اليوزر الجديد:</label>
+                <input type="text" id="set-new-username" class="w-full bg-black border border-gray-700 p-3 rounded-xl text-sm outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-bold mb-1">الباسورد الجديد (اتركه فاضي لو مش عايز تغيره):</label>
+                <input type="password" id="set-new-password" class="w-full bg-black border border-gray-700 p-3 rounded-xl text-sm outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-bold mb-1">الباسورد الحالي (للتأكيد):</label>
+                <input type="password" id="set-current-password" class="w-full bg-black border border-gray-700 p-3 rounded-xl text-sm outline-none">
+            </div>
+            <p id="set-msg" class="text-xs font-bold text-center min-h-[18px]"></p>
+            <button onclick="saveAccountSettings()" class="w-full gold-bg text-black font-extrabold py-3.5 rounded-2xl text-sm">حفظ التعديلات</button>
+            <button onclick="startNewAccount()" class="w-full bg-white text-black font-extrabold py-3.5 rounded-2xl text-sm">حساب جديد</button>
+            <button onclick="logoutAccount()" class="w-full bg-gray-900 border border-gray-700 text-gray-200 font-bold py-3.5 rounded-2xl text-sm">تسجيل الخروج</button>
+        </div>
+
+        <div id="screen-order-rejected" class="hidden glass-card p-6 rounded-3xl text-center space-y-5">
+            <div class="w-16 h-16 mx-auto rounded-full bg-red-500/20 border border-red-400 flex items-center justify-center text-red-400 text-2xl">
+                <i class="fas fa-times"></i>
+            </div>
+            <h3 id="order-rejected-text" class="text-lg sm:text-xl font-bold text-red-400 leading-relaxed">أعد المحاولة في وقت لاحق</h3>
+            <button onclick="showHomeView()" class="w-full gold-bg text-black font-extrabold py-3.5 rounded-2xl text-sm">
+                تم
+            </button>
+        </div>
+    </div>
+
+    <!-- الصفحة الرئيسية: تحتوي على الخدمات مباشرة بدون قسم الألعاب -->
+    <div id="home-view">
+        <div id="services-home-root" class="svc-panel"></div>
+    </div>
+
+    <!-- شاشة تفاصيل وخطوات الخدمة الفرعية -->
+    <div id="services-subview" class="hidden">
+        <div id="svc-sub-panel" class="svc-panel"></div>
+    </div>
+
+    <div id="game-view" class="hidden">
+        <button onclick="goBack()" class="mb-6 text-gray-400 hover:text-white flex items-center gap-2"><i class="fas fa-arrow-right"></i> العودة</button>
+        <div class="mb-8">
+            <label class="block mb-2 font-bold text-sm">1. أدخل ID اللاعب:</label>
+            <input type="number" id="player-id" oninput="verifyPlayerId()" placeholder="اكتب الآيدي هنا..." class="w-full bg-black border border-gray-700 p-4 rounded-xl text-white focus:border-yellow-600 outline-none">
+            <div id="player-name-display" class="mt-2 text-sm font-bold min-h-[20px]"></div>
+        </div>
+        <div id="yalla-tabs" class="flex gap-2 mb-6 hidden">
+            <button onclick="filterYalla('gems')" class="flex-1 p-2 border border-gray-700 rounded bg-gray-900 font-bold text-xs sm:text-sm">مجوهرات</button>
+            <button onclick="filterYalla('gold')" class="flex-1 p-2 border border-gray-700 rounded bg-gray-900 font-bold text-xs sm:text-sm">ذهب</button>
+            <button onclick="filterYalla('vip')" class="flex-1 p-2 border border-gray-700 rounded bg-gray-900 font-bold text-xs sm:text-sm">الاشتراكات</button>
+        </div>
+        <div id="packages-grid" class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4"></div>
+        <div id="yalla-vip-table" class="mt-10 hidden text-center"></div>
+    </div>
+
+    <div id="checkout-view" class="hidden max-w-lg mx-auto bg-gray-900/50 p-4 sm:p-6 rounded-3xl border border-gray-800 space-y-6">
+        <h2 class="text-xl sm:text-2xl font-bold text-center gold-text">إتمام الشحن من الرصيد</h2>
+
+        <div class="bg-black/60 p-4 rounded-2xl border border-gray-800 space-y-2 text-sm">
+            <div class="flex justify-between text-gray-300">
+                <span>رصيد الحساب المتاح:</span>
+                <span id="checkout-available-balance" class="font-bold text-emerald-400">0.00 EGP</span>
+            </div>
+            <div class="flex justify-between text-gray-400">
+                <span>إجمالي الباقات:</span>
+                <span id="checkout-subtotal-val" class="font-bold text-white">0.00 EGP</span>
+            </div>
+            <div class="flex justify-between text-gray-400">
+                <span>رسوم شحن:</span>
+                <span id="checkout-fee-val" class="font-bold text-yellow-400">0.00 EGP</span>
+            </div>
+            <div class="flex justify-between text-base font-bold gold-text pt-2 border-t border-gray-800">
+                <span>الإجمالي المطلوب:</span>
+                <span id="checkout-grand-total-val">0.00 EGP</span>
+            </div>
+        </div>
+
+        <div id="checkout-balance-warning" class="text-xs font-bold text-red-400 min-h-[20px]"></div>
+
+        <button onclick="processPayment()" class="w-full gold-bg text-black font-extrabold py-4 rounded-2xl text-base">
+            تأكيد الشحن من الرصيد ⚡
+        </button>
+    </div>
+</main>
+
+<button id="floating-cart-btn" onclick="toggleCart(true)" class="hidden floating-cart-btn gold-bg text-black font-extrabold px-4 py-3 rounded-2xl text-xs sm:text-sm flex items-center gap-2">
+    <i class="fas fa-shopping-cart"></i>
+    <span>السلة</span>
+    <span id="floating-cart-count" class="bg-black text-yellow-400 px-2 py-0.5 rounded-full text-xs">0</span>
+    <span id="floating-cart-total" class="text-xs font-bold">0 EGP</span>
+</button>
+
+<div id="cart-sidebar" class="cart-sidebar p-6 flex flex-col">
+    <div class="flex justify-between items-center mb-8"><h2 class="text-xl font-bold italic gold-text">سلة التسوق 🛒</h2><i class="fas fa-times cursor-pointer text-2xl" onclick="toggleCart(false)"></i></div>
+    <div id="cart-items" class="flex-grow overflow-y-auto space-y-4"></div>
+    <div class="mt-8 border-t border-gray-800 pt-6">
+        <div class="flex justify-between text-gray-400 mb-2"><p>إجمالي الباقات:</p><p id="subtotal">0</p></div>
+        <div class="flex justify-between text-gray-400 mb-4"><p>رسوم شحن:</p><p id="shipping-fee-display">0</p></div>
+        <div class="flex justify-between font-bold text-2xl gold-text mb-6"><p>الإجمالي:</p><p id="total-price">0</p></div>
+        <button onclick="goToCheckout()" class="w-full bg-white text-black font-extrabold py-4 rounded-xl">متابعة الدفع</button>
+    </div>
+</div>
+
+<div id="loading-screen" class="loading-screen text-center px-4">
+    <div class="w-20 h-20 border-4 border-yellow-600 border-t-transparent rounded-full animate-spin mb-8"></div>
+    <p id="loading-text" class="text-xl font-bold gold-text">جاري الشحن</p>
+    <div class="w-64 bg-gray-900 h-1.5 rounded-full mt-8 overflow-hidden"><div id="progress-bar" class="bg-yellow-600 h-full w-2/3 animate-pulse transition-all duration-300"></div></div>
+</div>
+
+<script>
+    const SHA7NAWY_PUBLIC_KEY = "gnDT9ylUrq9a8HaAcPGmqou1IuG3QJUG4O6KxsqobYiWlJRSUFjQlD4BGe62bSu3Vaons2VIjgDlCjkUCQFVpe9VbUk3cTyouBa5";
+    const SHA7NAWY_BASE_URL = "https://gate.sha7nawy.com/api/v2";
+    const SHA7NAWY_APP_NAME = "HuwaitiStore";
+    const GATEWAY_TIMEOUT_SECONDS = 900;
+    const workerUrl = "https://yellow-mouse-aca6.alkhdry108.workers.dev/";
+
+    const GATEWAY_APPROVED_KEYWORD = "تم الشحن";
+    // القيم الافتراضية، وبتتحدث من الوركر (config.rates) في applyRemoteSiteConfig
+    let CASHBACK_RATE = 0.0025;
+    let DEPOSIT_FEE_RATE = 0.02;
+    let CARRIER_TOPUP_FEE_RATE = 0.15;
+    let ORDER_SHIPPING_FEE_RATE = 0.01;
+    let MIN_GATEWAY_AMOUNT = 5;
+    let MAX_GATEWAY_AMOUNT = 10000;
+    const LOCAL_DB_KEY = "huwaiti_store_db_v11";
+    const REMOTE_CFG_KEY = "sh7namax_remote_cfg_v1";
+    let workerConnectionState = { online: true, lastCheck: 0, error: "" };
+    let siteConfig = {
+        supportWhatsApp: "201016951659",
+        supportPhone: "01016951659"
+    };
+    try {
+        const savedCfg = JSON.parse(localStorage.getItem(REMOTE_CFG_KEY) || "null");
+        if (savedCfg && typeof savedCfg === "object") siteConfig = { ...siteConfig, ...savedCfg };
+    } catch (_) {}
+
+    function normalizeWaNumber(raw) {
+        const digits = String(raw || "").replace(/[^0-9]/g, "");
+        if (!digits) return "201016951659";
+        if (digits.startsWith("0") && digits.length === 11) return "2" + digits;
+        return digits;
+    }
+
+    function applyRemoteSiteConfig(cfg) {
+        if (!cfg || typeof cfg !== "object") return;
+        if (cfg.siteName && String(cfg.siteName).trim()) {
+            const siteName = String(cfg.siteName).trim();
+            const h1 = document.getElementById("site-name-header");
+            if (h1) {
+                // نص الاسم أبيض والنص التاني أزرق
+                const words = siteName.split(/\s+/).filter(Boolean);
+                let first, second;
+                if (words.length >= 2) {
+                    const cut = Math.ceil(words.length / 2);
+                    first = words.slice(0, cut).join(" ");
+                    second = words.slice(cut).join(" ");
+                } else {
+                    const cut = Math.ceil(siteName.length / 2);
+                    first = siteName.slice(0, cut);
+                    second = siteName.slice(cut);
+                }
+                h1.innerHTML = "";
+                const a = document.createElement("span");
+                a.className = "site-name-white";
+                a.textContent = first;
+                const b = document.createElement("span");
+                b.className = "gold-text";
+                b.textContent = second;
+                h1.appendChild(a);
+                if (second) { h1.appendChild(document.createTextNode(" ")); h1.appendChild(b); }
+            }
+            const t = document.getElementById("site-title");
+            if (t) t.textContent = siteName + " | الخدمات";
+            document.title = siteName + " | الخدمات";
+        }
+        const r = cfg.rates || {};
+        const num = (v, d) => (v !== undefined && v !== null && v !== "" && !isNaN(Number(v)) ? Number(v) : d);
+        DEPOSIT_FEE_RATE = num(r.depositFeeRate, DEPOSIT_FEE_RATE);
+        CARRIER_TOPUP_FEE_RATE = num(r.carrierTopupFeeRate, CARRIER_TOPUP_FEE_RATE);
+        ORDER_SHIPPING_FEE_RATE = num(r.orderShippingFeeRate, ORDER_SHIPPING_FEE_RATE);
+        CASHBACK_RATE = num(r.cashbackRate, CASHBACK_RATE);
+        MIN_GATEWAY_AMOUNT = num(r.minDepositAmount, MIN_GATEWAY_AMOUNT);
+        MAX_GATEWAY_AMOUNT = num(r.maxDepositAmount, MAX_GATEWAY_AMOUNT);
+        const waRaw = cfg.supportWhatsApp || cfg.support_whatsapp || cfg.whatsapp || cfg.supportPhone || cfg.support_phone || cfg.phone;
+        if (waRaw) {
+            siteConfig.supportWhatsApp = String(waRaw);
+            siteConfig.supportPhone = String(waRaw);
+        }
+        try { localStorage.setItem(REMOTE_CFG_KEY, JSON.stringify(siteConfig)); } catch (_) {}
+        const el = document.getElementById("header-support-whatsapp");
+        if (el) {
+            el.href = "https://wa.me/" + normalizeWaNumber(siteConfig.supportWhatsApp);
+        }
+    }
+
+    async function checkWorkerAndSync(userId = null) {
+        try {
+            const q = userId ? `?userId=${encodeURIComponent(userId)}&_t=${Date.now()}` : `?action=status&_t=${Date.now()}`;
+            const res = await fetch(`${workerUrl}${q}`, { cache: "no-store" });
+            const data = await res.json().catch(() => null);
+            workerConnectionState = { online: res.ok, lastCheck: Date.now(), error: res.ok ? "" : `HTTP ${res.status}` };
+            if (res.ok && data) {
+                const cfg = data.config || data.settings || data.siteConfig;
+                if (cfg) applyRemoteSiteConfig(cfg);
+                if (data.wallets) renderEwalletOptions(data.wallets);
+                if (data.freeServices && typeof data.freeServices === "object") {
+                    if (Array.isArray(data.freeServices.health)) {
+                        const hSvc = CONFIG.services.find(s => s.id === "health");
+                        if (hSvc) hSvc.items = data.freeServices.health;
+                    }
+                    if (Array.isArray(data.freeServices.legal)) {
+                        const lSvc = CONFIG.services.find(s => s.id === "legal");
+                        if (lSvc) lSvc.items = data.freeServices.legal;
+                    }
+                    if (currentSvcState.id === "health" || currentSvcState.id === "legal") {
+                        renderServiceState(currentSvcState, false);
+                    }
+                }
+            }
+            return { ok: res.ok, data };
+        } catch (err) {
+            workerConnectionState = { online: false, lastCheck: Date.now(), error: String(err && err.message || err || "Network error") };
+            return { ok: false, data: null };
+        }
+    }
+
+    async function submitOrderToWorkerAndWait(payload) {
+        const res = await fetch(workerUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept": "application/json" },
+            body: JSON.stringify({
+                action: "submit_order",
+                ...payload
+            })
+        });
+        const data = await res.json().catch(() => ({}));
+        return { ok: res.ok, status: res.status, data };
+    }
+
+    async function pollOrderFromWorker(reqId, userId) {
+        try {
+            const res = await fetch(`${workerUrl}?action=order_status&reqId=${encodeURIComponent(reqId)}&userId=${encodeURIComponent(userId || "")}&_t=${Date.now()}`, { cache: "no-store" });
+            const data = await res.json().catch(() => null);
+            if (!res.ok || !data) return null;
+            return data.order || data.item || data;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    let cart = [];
+    let currentCurrency = 'EGP';
+    const rates = { EGP: 1, SAR: 0.08, USD: 0.02 };
+    let activeGame = '';
+    let lastFetchedName = "";
+
+    const balanceScreens = [
+        'account-auth-box',
+        'account-wallet-box',
+        'screen-deposit-amount',
+        'screen-payment-methods',
+        'screen-gateway-pending',
+        'screen-cashback',
+        'screen-details',
+        'screen-gateway-approved',
+        'screen-gateway-retry',
+        'screen-order-rejected',
+        'account-settings-box'
+    ];
+
+    let selectedPayCategory = 'ewallet';
+    let lastNetDeposit = 0;
+    let lastPaidDeposit = 0;
+    let activePendingReqId = null;
+    let activeGatewayReference = null;
+    let gatewayPollTimer = null;
+    let gatewayCountdownTimer = null;
+    let remainingGatewaySeconds = GATEWAY_TIMEOUT_SECONDS;
+    let isConfirmingGateway = false;
+
+    let storeDb = JSON.parse(localStorage.getItem(LOCAL_DB_KEY) || '{"currentUserId": null, "accounts": {}, "ledger": []}');
+
+    function getCartSubtotalEgp() {
+        return +cart.reduce((sum, i) => sum + Number(i.price || 0), 0).toFixed(2);
+    }
+
+    function getOrderShippingFeeEgp(subtotal = getCartSubtotalEgp()) {
+        return +(subtotal * ORDER_SHIPPING_FEE_RATE).toFixed(2);
+    }
+
+    function getOrderGrandTotalEgp(subtotal = getCartSubtotalEgp()) {
+        return +(subtotal + getOrderShippingFeeEgp(subtotal)).toFixed(2);
+    }
+
+    function updateFloatingCartButton() {
+        const btn = document.getElementById('floating-cart-btn');
+        const countEl = document.getElementById('floating-cart-count');
+        const totalEl = document.getElementById('floating-cart-total');
+        if (!btn) return;
+
+        if (!cart.length) {
+            btn.classList.add('hidden');
+            return;
+        }
+
+        const grandTotal = Math.round(getOrderGrandTotalEgp() * rates[currentCurrency]);
+        countEl.innerText = cart.length;
+        totalEl.innerText = `${grandTotal} ${currentCurrency}`;
+        btn.classList.remove('hidden');
+    }
+
+    async function syncAccountToKv(acc) {
+        if (!acc || !acc.userId) return;
+        const userLedger = storeDb.ledger.filter(x => x.userId === acc.userId).slice(0, 50);
+        try {
+            const res = await fetch(workerUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    action: "sync_state",
+                    userId: acc.userId,
+                    ledger: userLedger
+                })
+            });
+            const data = await res.json().catch(() => null);
+            if (res.ok && data && data.ok && data.account) {
+                storeDb.accounts[acc.userId] = {
+                    ...storeDb.accounts[acc.userId],
+                    balance: Number(data.account.balance),
+                    cashback: Number(data.account.cashback)
+                };
+                localStorage.setItem(LOCAL_DB_KEY, JSON.stringify(storeDb));
+            }
+        } catch (_) {}
+    }
+
+    function saveStoreDb(syncRemote = true) {
+        localStorage.setItem(LOCAL_DB_KEY, JSON.stringify(storeDb));
+        refreshBalanceView(false);
+        if (syncRemote && storeDb.currentUserId && storeDb.accounts[storeDb.currentUserId]) {
+            syncAccountToKv(storeDb.accounts[storeDb.currentUserId]);
+        }
+    }
+
+    function stopGatewayTimers() {
+        if (gatewayPollTimer) {
+            clearInterval(gatewayPollTimer);
+            gatewayPollTimer = null;
+        }
+        if (gatewayCountdownTimer) {
+            clearInterval(gatewayCountdownTimer);
+            gatewayCountdownTimer = null;
+        }
+    }
+
+    function openBalanceScreen(screenId) {
+        document.getElementById('home-view').classList.add('hidden');
+        document.getElementById('services-subview').classList.add('hidden');
+        document.getElementById('game-view').classList.add('hidden');
+        document.getElementById('checkout-view').classList.add('hidden');
+        document.getElementById('balance-view').classList.remove('hidden');
+
+        balanceScreens.forEach(id => {
+            document.getElementById(id).classList.toggle('hidden', id !== screenId);
+        });
+        refreshBalanceView(true);
+    }
+
+    function switchAuthTab(mode) {
+        const isReg = mode === 'register';
+        document.getElementById('register-form').classList.toggle('hidden', !isReg);
+        document.getElementById('login-form').classList.toggle('hidden', isReg);
+        document.getElementById('tab-register').className = isReg
+            ? 'flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm gold-bg text-black'
+            : 'flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-gray-900 text-gray-300 border border-gray-700';
+        document.getElementById('tab-login').className = !isReg
+            ? 'flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm gold-bg text-black'
+            : 'flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-gray-900 text-gray-300 border border-gray-700';
+    }
+
+    async function createAccountInDb() {
+        const username = document.getElementById('reg-username').value.trim();
+        const password = document.getElementById('reg-password').value.trim();
+        const feedback = document.getElementById('reg-feedback');
+
+        if (!username || !password) {
+            feedback.style.color = '#f87171';
+            feedback.innerText = 'يرجى إدخال اسم المستخدم وكلمة المرور';
+            return;
+        }
+
+        const userId = 'ID-' + Math.floor(100000 + Math.random() * 900000);
+        try {
+            const res = await fetch(workerUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "register", username, password, userId, balance: 0, cashback: 0 })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.status === 409) {
+                feedback.style.color = '#f87171';
+                feedback.innerText = 'اسم المستخدم مسجل بالفعل، سجل دخول بدلاً من ذلك';
+                return;
+            }
+            if (res.ok && data.ok && data.account) {
+                storeDb.accounts[data.account.userId] = data.account;
+                storeDb.currentUserId = data.account.userId;
+                saveStoreDb(false);
+                feedback.style.color = '#34d399';
+                feedback.innerText = `تم إنشاء الحساب • الـ ID: ${data.account.userId}`;
+                openBalanceScreen('account-wallet-box');
+                return;
+            }
+        } catch (_) {}
+
+        const existing = Object.values(storeDb.accounts).find(a => a.username.toLowerCase() === username.toLowerCase());
+        if (existing) {
+            feedback.style.color = '#f87171';
+            feedback.innerText = 'اسم المستخدم مسجل بالفعل، سجل دخول بدلاً من ذلك';
+            return;
+        }
+
+        const newAccount = { userId, username, password, balance: 0, cashback: 0 };
+        storeDb.accounts[userId] = newAccount;
+        storeDb.currentUserId = userId;
+        saveStoreDb(false);
+        feedback.style.color = '#34d399';
+        feedback.innerText = `تم إنشاء الحساب • الـ ID: ${userId}`;
+        openBalanceScreen('account-wallet-box');
+    }
+
+    async function loginAccountFromDb() {
+        const username = document.getElementById('login-username').value.trim();
+        const password = document.getElementById('login-password').value.trim();
+        const feedback = document.getElementById('login-feedback');
+
+        try {
+            const res = await fetch(workerUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "login", username, password })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.ok && data.account) {
+                feedback.innerText = '';
+                storeDb.accounts[data.account.userId] = data.account;
+                storeDb.currentUserId = data.account.userId;
+                if (Array.isArray(data.ledger)) {
+                    const others = storeDb.ledger.filter(x => x.userId !== data.account.userId);
+                    storeDb.ledger = [...data.ledger, ...others];
+                }
+                saveStoreDb(false);
+                openBalanceScreen('account-wallet-box');
+                return;
+            }
+            if (res.status === 404 || res.status === 401) {
+                feedback.innerText = 'خطأ: اسم المستخدم أو كلمة المرور غير صحيحة';
+                return;
+            }
+        } catch (_) {}
+
+        const found = Object.values(storeDb.accounts).find(
+            a => a.username.toLowerCase() === username.toLowerCase() && a.password === password
+        );
+
+        if (!found) {
+            feedback.innerText = 'خطأ: اسم المستخدم أو كلمة المرور غير صحيحة';
+            return;
+        }
+
+        feedback.innerText = '';
+        storeDb.currentUserId = found.userId;
+        saveStoreDb(false);
+        openBalanceScreen('account-wallet-box');
+    }
+
+    function openAccountMenu() {
+        if (storeDb.currentUserId && storeDb.accounts[storeDb.currentUserId]) {
+            const acc = storeDb.accounts[storeDb.currentUserId];
+            document.getElementById('set-userid').value = acc.userId || '';
+            document.getElementById('set-display-name').value = acc.displayName || acc.username || '';
+            document.getElementById('set-new-username').value = acc.username || '';
+            document.getElementById('set-new-password').value = '';
+            document.getElementById('set-current-password').value = '';
+            document.getElementById('set-msg').innerText = '';
+            openBalanceScreen('account-settings-box');
+        } else {
+            openBalanceScreen('account-auth-box');
+        }
+    }
+
+    function startNewAccount() {
+        logoutAccount();
+        switchAuthTab('register');
+    }
+
+    async function saveAccountSettings() {
+        const userId = storeDb.currentUserId;
+        const acc = userId ? storeDb.accounts[userId] : null;
+        const msgEl = document.getElementById('set-msg');
+        if (!acc) { msgEl.innerText = 'سجّل الدخول أولاً'; return; }
+        const currentPassword = document.getElementById('set-current-password').value.trim();
+        const newUsername = document.getElementById('set-new-username').value.trim();
+        const newDisplayName = document.getElementById('set-display-name').value.trim();
+        const newPassword = document.getElementById('set-new-password').value.trim();
+        if (!currentPassword) { msgEl.innerText = 'اكتب الباسورد الحالي للتأكيد'; return; }
+        if (!newUsername) { msgEl.innerText = 'اكتب اليوزر'; return; }
+        msgEl.innerText = 'جاري الحفظ...';
+        try {
+            const res = await fetch(workerUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'account_update', userId, currentPassword, newUsername, newDisplayName, newPassword: newPassword || currentPassword })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) { msgEl.innerText = data.error || 'تعذر الحفظ، أعد المحاولة'; return; }
+            acc.username = data.account.username;
+            acc.displayName = data.account.displayName || acc.username;
+            if (newPassword) acc.password = newPassword;
+            saveStoreDb(false);
+            msgEl.innerText = 'تم حفظ التعديلات';
+            document.getElementById('set-current-password').value = '';
+            document.getElementById('set-new-password').value = '';
+        } catch (_) {
+            msgEl.innerText = 'تعذر الاتصال، أعد المحاولة';
+        }
+    }
+
+    function logoutAccount() {
+        stopGatewayTimers();
+        storeDb.currentUserId = null;
+        saveStoreDb(false);
+        openBalanceScreen('account-auth-box');
+    }
+
+    let resumePollTimer = null;
+    function resumePendingDeposits() {
+        if (resumePollTimer || !storeDb.currentUserId) return;
+        const pending = storeDb.ledger.filter(
+            x => x.userId === storeDb.currentUserId && x.type === 'deposit' &&
+                 ['pending_gateway', 'pending_admin', 'pending', 'expired'].includes(x.status)
+        );
+        if (!pending.length) return;
+        let tries = 0;
+        resumePollTimer = setInterval(async () => {
+            tries += 1;
+            const list = storeDb.ledger.filter(
+                x => x.userId === storeDb.currentUserId && x.type === 'deposit' && x.status !== 'confirmed' && x.status !== 'rejected'
+            );
+            if (!list.length || tries > 360) {
+                clearInterval(resumePollTimer);
+                resumePollTimer = null;
+                return;
+            }
+            for (const item of list) {
+                const ord = await pollOrderFromWorker(item.reqId, storeDb.currentUserId);
+                const st = ord && (ord.status || ord.state);
+                if (st === 'confirmed' || st === 'approved' || st === 'done') {
+                    finalizeCompletedDeposit(item.reqId, item.reqId);
+                    break;
+                }
+                if (st === 'rejected' || st === 'cancelled' || st === 'failed') {
+                    item.status = 'rejected';
+                    item.replyText = (ord && (ord.replyText || ord.message)) || 'مرفوض من لوحة التحكم';
+                    saveStoreDb(false);
+                }
+            }
+        }, 10000);
+    }
+
+    // يرجّع شاشة الانتظار للإيداع الجاري، والعداد بيكمل من الوقت الحقيقي (مش من المكان اللي وقف فيه)
+    function resumePendingDepositScreen() {
+        if (!storeDb.currentUserId) return false;
+        const item = storeDb.ledger.find(
+            x => x.userId === storeDb.currentUserId && x.type === 'deposit' &&
+                 ['pending_gateway', 'pending', 'pending_admin'].includes(x.status) && x.createdAt
+        );
+        if (!item) return false;
+        const elapsed = Math.floor((Date.now() - new Date(item.createdAt).getTime()) / 1000);
+        if (elapsed >= GATEWAY_TIMEOUT_SECONDS) return false;
+        beginGatewayCountdownAndPolling(item.reqId, item.reqId, 'جاري التأكيد');
+        remainingGatewaySeconds = GATEWAY_TIMEOUT_SECONDS - Math.max(0, elapsed);
+        document.getElementById('gateway-countdown').innerText = formatCountdown(GATEWAY_TIMEOUT_SECONDS - remainingGatewaySeconds);
+        return true;
+    }
+
+    function openBalanceSection() {
+        window.history.pushState({view: 'balance'}, '');
+        if (storeDb.currentUserId && storeDb.accounts[storeDb.currentUserId]) {
+            const pendingItem = storeDb.ledger.find(
+                x => x.userId === storeDb.currentUserId && x.type === 'deposit' && x.status === 'pending_gateway'
+            );
+            if (resumePendingDepositScreen()) {
+                refreshBalanceView(true);
+                return;
+            }
+            openBalanceScreen('account-wallet-box');
+            refreshBalanceView(true);
+        } else {
+            openBalanceScreen('account-auth-box');
+        }
+    }
+
+    function showHomeView() {
+        document.getElementById('balance-view').classList.add('hidden');
+        document.getElementById('services-subview').classList.add('hidden');
+        document.getElementById('game-view').classList.add('hidden');
+        document.getElementById('checkout-view').classList.add('hidden');
+        document.getElementById('home-view').classList.remove('hidden');
+        if (typeof window.renderServicesHome === 'function') window.renderServicesHome();
+    }
+
+    function calcPaidBalance() {
+        const netVal = parseFloat(document.getElementById('net-deposit-input').value) || 0;
+        const paidVal = +(netVal * (1 + DEPOSIT_FEE_RATE)).toFixed(2);
+        lastNetDeposit = netVal;
+        lastPaidDeposit = paidVal;
+        document.getElementById('paid-deposit-output').value = netVal > 0 ? paidVal : '0';
+    }
+
+    function goToPaymentMethodsScreen() {
+        const netVal = parseFloat(document.getElementById('net-deposit-input').value) || 0;
+        if (netVal <= 0) return alert('يرجى إدخال قيمة الرصيد الصافي أولاً');
+        calcPaidBalance();
+        selectPaymentCategory('ewallet');
+        updateEwalletInstructionHint();
+        openBalanceScreen('screen-payment-methods');
+    }
+
+    function selectPaymentCategory(cat) {
+        selectedPayCategory = cat;
+        const activeCls = 'p-2.5 rounded-xl bg-yellow-600/20 border border-yellow-500 text-yellow-300 text-[11px] sm:text-xs font-bold';
+        const disabledCls = 'p-2.5 rounded-xl bg-gray-900/60 border border-gray-800 text-gray-500 text-[11px] sm:text-xs font-bold';
+
+        document.getElementById('cat-btn-ewallet').className = cat === 'ewallet' ? activeCls : disabledCls;
+        document.getElementById('cat-btn-bank').className = cat === 'bank' ? activeCls : disabledCls;
+        document.getElementById('cat-btn-crypto').className = cat === 'crypto' ? activeCls : disabledCls;
+
+        document.getElementById('ewallet-options').classList.toggle('hidden', cat !== 'ewallet');
+        document.getElementById('ewallet-checkout-form').classList.toggle('hidden', cat !== 'ewallet');
+        document.getElementById('bank-options').classList.toggle('hidden', cat !== 'bank');
+        document.getElementById('crypto-options').classList.toggle('hidden', cat !== 'crypto');
+        document.getElementById('balance-method-error').innerText = '';
+    }
+
+    const EWALLET_NAMES = { vf_cash: "فودافون كاش", instapay: "إنستا باي", or_cash: "أورانج كاش", et_cash: "اتصالات كاش", we_pay: "WE Pay" };
+    let serverWallets = {};
+
+    // بيبني قائمة المحافظ من الوركر: أي محفظة ليها رقم بتظهر
+    function renderEwalletOptions(wallets) {
+        if (!wallets || typeof wallets !== "object") return;
+        serverWallets = wallets;
+        const sel = document.getElementById('ewallet-provider');
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = "";
+        Object.keys(wallets).forEach((key) => {
+            const num = String(wallets[key] || "").trim();
+            if (!num) return;
+            const opt = document.createElement("option");
+            opt.value = key;
+            opt.textContent = EWALLET_NAMES[key] || key;
+            sel.appendChild(opt);
+        });
+        if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+        updateEwalletInstructionHint();
+    }
+
+    function updateEwalletInstructionHint() {
+        const method = document.getElementById('ewallet-provider').value;
+        const num = String(serverWallets[method] || "").trim();
+        const box = document.getElementById('receive-number-box');
+        const numEl = document.getElementById('receive-number');
+        const doneBtn = document.getElementById('transfer-done-btn');
+        const sender = document.getElementById('sender-step');
+        if (num) {
+            numEl.innerText = num;
+            box.classList.remove('hidden');
+            doneBtn.classList.remove('hidden');
+        } else {
+            box.classList.add('hidden');
+            doneBtn.classList.add('hidden');
+        }
+        sender.classList.add('hidden');
+    }
+
+    function showSenderStep() {
+        document.getElementById('transfer-done-btn').classList.add('hidden');
+        document.getElementById('sender-step').classList.remove('hidden');
+    }
+
+    function formatCountdown(sec) {
+        const safeSec = Math.max(0, Number(sec) || 0);
+        const mins = String(Math.floor(safeSec / 60)).padStart(2, '0');
+        const secs = String(safeSec % 60).padStart(2, '0');
+        return `${mins}:${secs}`;
+    }
+
+    function triggerGatewayRetryScreen(reqId, messageText = 'انتهت مدة التأكيد') {
+        stopGatewayTimers();
+        const item = storeDb.ledger.find(x => x.reqId === reqId);
+        if (item && item.status === 'pending_gateway') {
+            /* الحالة بتتحدد من السيرفر، مابنحولهاش محلياً */
+            item.replyText = messageText;
+            saveStoreDb();
+        }
+        activePendingReqId = null;
+        activeGatewayReference = null;
+        document.getElementById('gateway-retry-text').innerText = messageText;
+        openBalanceScreen('screen-gateway-retry');
+    }
+
+    function finalizeCompletedDeposit(reqId, referenceCode) {
+        stopGatewayTimers();
+        const item = storeDb.ledger.find(x => x.reqId === reqId);
+        if (!item) return;
+
+        const acc = storeDb.accounts[item.userId];
+        if (!acc) return;
+
+        if (item.status === 'confirmed') return;
+        if (item.status !== 'confirmed') {
+            item.status = 'confirmed';
+            item.reference = referenceCode || item.reference || '';
+            item.replyText = GATEWAY_APPROVED_KEYWORD;
+            /* الرصيد يتزود على السيرفر عند تأكيد الإيداع */
+            /* الكاش باك يتزود على السيرفر */
+            saveStoreDb(true);
+        }
+
+        activePendingReqId = null;
+        activeGatewayReference = null;
+        const isDeposit = item.type === 'deposit' || item.source === 'balance';
+        document.getElementById('gateway-approved-title').innerText = isDeposit ? 'تم الإيداع' : 'تم الشحن';
+        openBalanceScreen('screen-gateway-approved');
+    }
+
+    function beginGatewayCountdownAndPolling(reqId, referenceCode, instructionMessage) {
+        activePendingReqId = reqId;
+        activeGatewayReference = referenceCode;
+        remainingGatewaySeconds = GATEWAY_TIMEOUT_SECONDS;
+
+        document.getElementById('gateway-instruction-text').innerText =
+            instructionMessage || 'جاري التأكيد';
+        document.getElementById('gateway-ref-display').innerText = `المرجع: ${referenceCode}`;
+        document.getElementById('gateway-countdown').innerText = formatCountdown(GATEWAY_TIMEOUT_SECONDS - remainingGatewaySeconds);
+        document.getElementById('gateway-status-msg').innerText =
+            'جاري التأكيد';
+
+        openBalanceScreen('screen-gateway-pending');
+        stopGatewayTimers();
+
+        gatewayCountdownTimer = setInterval(() => {
+            remainingGatewaySeconds -= 1;
+            document.getElementById('gateway-countdown').innerText = formatCountdown(GATEWAY_TIMEOUT_SECONDS - remainingGatewaySeconds);
+
+            if (remainingGatewaySeconds <= 0) {
+                triggerGatewayRetryScreen(reqId, 'إعادة المحاولة');
+            }
+        }, 1000);
+
+        gatewayPollTimer = setInterval(async () => {
+            if (!activePendingReqId || !activeGatewayReference || isConfirmingGateway) return;
+            await verifyReferenceWithSha7nawy(activePendingReqId, activeGatewayReference, true);
+        }, 5000);
+    }
+
+    function extractGatewayErrorMessage(data, fallbackText) {
+        if (!data || typeof data !== 'object') return fallbackText;
+        if (data.errors && typeof data.errors === 'object') {
+            const firstErrList = Object.values(data.errors).find(v => Array.isArray(v) && v.length > 0);
+            if (firstErrList) return String(firstErrList[0]);
+        }
+        if (data.message) return String(data.message);
+        if (data.error) return String(data.error);
+        return fallbackText;
+    }
+
+    async function startSha7nawyPayment() {
+        const acc = storeDb.currentUserId ? storeDb.accounts[storeDb.currentUserId] : null;
+        if (!acc) return alert('يرجى تسجيل الدخول أو إنشاء حساب أولاً');
+
+        const errBox = document.getElementById('balance-method-error');
+        errBox.innerText = '';
+
+        if (selectedPayCategory !== 'ewallet') {
+            errBox.innerText = 'يرجى اختيار المحفظة الإلكترونية';
+            return;
+        }
+
+        const method = document.getElementById('ewallet-provider').value;
+        const walletNumber = document.getElementById('balance-sender-wallet').value.trim();
+
+        if (!/^(010|011|012|015)\d{8}$/.test(walletNumber)) {
+            errBox.innerText = '❌ رقم المحفظة يجب أن يكون 11 رقم مصري صحيح (010, 011, 012, 015)';
+            return;
+        }
+
+        const net = parseFloat(document.getElementById('net-deposit-input').value) || lastNetDeposit || 0;
+        const paid = +(net * (1 + DEPOSIT_FEE_RATE)).toFixed(2);
+        const cb = +(net * CASHBACK_RATE).toFixed(2);
+
+        if (net <= 0 || net < MIN_GATEWAY_AMOUNT || net > MAX_GATEWAY_AMOUNT) {
+            errBox.innerText = `❌ قيمة الرصيد يجب أن تكون بين ${MIN_GATEWAY_AMOUNT} و ${MAX_GATEWAY_AMOUNT} جنيه`;
+            return;
+        }
+
+        const existingPending = storeDb.ledger.find(
+            x => x.userId === acc.userId && x.type === 'deposit' && x.status === 'pending_gateway'
+        );
+        if (existingPending && activePendingReqId === existingPending.reqId && remainingGatewaySeconds > 0) {
+            openBalanceScreen('screen-gateway-pending');
+            return;
+        }
+
+        const reqId = 'DEP-' + Date.now().toString().slice(-6);
+        storeDb.ledger.unshift({
+            reqId,
+            reference: reqId,
+            userId: acc.userId,
+            username: acc.username,
+            source: 'balance',
+            type: 'deposit',
+            sign: '+',
+            amount: net,
+            net,
+            paid,
+            cashback: cb,
+            wallet: walletNumber,
+            method,
+            status: 'pending_gateway',
+            replyText: 'جاري التأكيد',
+            time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+        });
+        saveStoreDb(false);
+
+        beginGatewayCountdownAndPolling(reqId, reqId, 'جاري التأكيد');
+
+        submitOrderToWorkerAndWait({
+            action: "deposit_request",
+            reqId,
+            type: "deposit",
+            userId: acc.userId,
+            username: acc.username,
+            wallet: walletNumber,
+            method,
+            net,
+            paid,
+            cashback: cb
+        }).then(({ ok, data }) => {
+            workerConnectionState.online = ok;
+            const st = data && (data.status || (data.order && data.order.status));
+            if (ok && data && (data.approved || st === "confirmed" || st === "approved" || st === "done")) {
+                finalizeCompletedDeposit(reqId, reqId);
+            } else if (ok && data && (data.rejected || st === "rejected" || st === "cancelled" || st === "failed")) {
+                triggerGatewayRetryScreen(reqId, (data && (data.replyText || data.message)) || 'إعادة المحاولة');
+            }
+        }).catch(() => {
+            workerConnectionState.online = false;
+        });
+    }
+
+    async function verifyReferenceWithSha7nawy(reqId, referenceCode, isBackgroundPoll = false) {
+        if (!referenceCode) return;
+        const statusEl = document.getElementById('gateway-status-msg');
+        if (!isBackgroundPoll) {
+            isConfirmingGateway = true;
+            statusEl.innerText = 'جاري التأكيد';
+        }
+        try {
+            const ord = await pollOrderFromWorker(reqId, storeDb.currentUserId);
+            const st = ord && (ord.status || ord.state);
+            if (st === "confirmed" || st === "approved" || st === "done" || st === "completed" || st === "paid") {
+                isConfirmingGateway = false;
+                finalizeCompletedDeposit(reqId, referenceCode);
+                return;
+            }
+            if (st === "rejected" || st === "cancelled" || st === "failed") {
+                isConfirmingGateway = false;
+                triggerGatewayRetryScreen(reqId, (ord && (ord.replyText || ord.message)) || 'إعادة المحاولة');
+                return;
+            }
+            isConfirmingGateway = false;
+            if (!isBackgroundPoll) {
+                statusEl.innerText = 'جاري التأكيد';
+            }
+        } catch (_) {
+            isConfirmingGateway = false;
+            if (!isBackgroundPoll) {
+                statusEl.innerText = 'جاري التأكيد';
+            }
+        }
+    }
+
+    async function manualConfirmSha7nawyPayment() {
+        if (!activePendingReqId || !activeGatewayReference) return;
+        if (remainingGatewaySeconds <= 0) {
+            triggerGatewayRetryScreen(activePendingReqId, 'انتهت مدة التأكيد');
+            return;
+        }
+        await verifyReferenceWithSha7nawy(activePendingReqId, activeGatewayReference, false);
+    }
+
+    function cancelOrBackFromGateway() {
+        const reqId = activePendingReqId;
+        stopGatewayTimers();
+        if (reqId) {
+            const item = storeDb.ledger.find(x => x.reqId === reqId);
+            if (item && item.status === 'pending_gateway') {
+                item.status = 'cancelled';
+                item.replyText = 'تم الإلغاء';
+                saveStoreDb();
+            }
+        }
+        activePendingReqId = null;
+        activeGatewayReference = null;
+        openBalanceScreen('screen-payment-methods');
+    }
+
+    function acknowledgeGatewayApproved() {
+        Promise.resolve(refreshBalanceView(true)).finally(() => showHomeView());
+    }
+
+    function acknowledgeGatewayRetry() {
+        const lastItem = storeDb.ledger[0];
+        refreshBalanceView(false);
+        if (lastItem && lastItem.source === 'order') {
+            showHomeView();
+        } else {
+            openBalanceScreen('screen-payment-methods');
+        }
+    }
+
+    async function refreshBalanceView(fetchRemote = false) {
+        const acc = storeDb.currentUserId ? storeDb.accounts[storeDb.currentUserId] : null;
+        if (fetchRemote) {
+            const chk = await checkWorkerAndSync(acc ? acc.userId : null);
+            if (chk.ok && chk.data && acc && acc.userId && chk.data.ok && chk.data.account) {
+                storeDb.accounts[acc.userId] = {
+                    ...storeDb.accounts[acc.userId],
+                    balance: Number(chk.data.account.balance),
+                    cashback: Number(chk.data.account.cashback)
+                };
+                if (Array.isArray(chk.data.ledger) && chk.data.ledger.length) {
+                    const others = storeDb.ledger.filter(x => x.userId !== acc.userId);
+                    storeDb.ledger = [...chk.data.ledger, ...others];
+                }
+                localStorage.setItem(LOCAL_DB_KEY, JSON.stringify(storeDb));
+            }
+        }
+
+        if (fetchRemote && acc && acc.userId) {
+            try {
+                const res = await fetch(`${workerUrl}?userId=${encodeURIComponent(acc.userId)}`);
+                const data = await res.json().catch(() => null);
+                if (res.ok && data && data.ok && data.account) {
+                    storeDb.accounts[acc.userId] = {
+                        ...storeDb.accounts[acc.userId],
+                        balance: Number(data.account.balance),
+                        cashback: Number(data.account.cashback)
+                    };
+                    if (Array.isArray(data.ledger) && data.ledger.length) {
+                        const others = storeDb.ledger.filter(x => x.userId !== acc.userId);
+                        storeDb.ledger = [...data.ledger, ...others];
+                    }
+                    localStorage.setItem(LOCAL_DB_KEY, JSON.stringify(storeDb));
+                }
+            } catch (_) {}
+        }
+
+        const currentAcc = storeDb.currentUserId ? storeDb.accounts[storeDb.currentUserId] : null;
+        document.getElementById('nav-balance-val').innerText = currentAcc ? Number(currentAcc.balance).toFixed(0) : '0';
+
+        const subtotal = getCartSubtotalEgp();
+        const fee = getOrderShippingFeeEgp(subtotal);
+        const grandTotal = getOrderGrandTotalEgp(subtotal);
+
+        const availEl = document.getElementById('checkout-available-balance');
+        const subEl = document.getElementById('checkout-subtotal-val');
+        const feeEl = document.getElementById('checkout-fee-val');
+        const totEl = document.getElementById('checkout-grand-total-val');
+
+        if (availEl) availEl.innerText = `${currentAcc ? Number(currentAcc.balance).toFixed(2) : '0.00'} EGP`;
+        if (subEl) subEl.innerText = `${subtotal.toFixed(2)} EGP`;
+        if (feeEl) feeEl.innerText = `${fee.toFixed(2)} EGP`;
+        if (totEl) totEl.innerText = `${grandTotal.toFixed(2)} EGP`;
+
+        updateFloatingCartButton();
+
+        if (!currentAcc) return;
+
+        document.getElementById('active-username').innerText = currentAcc.username;
+        document.getElementById('active-userid').innerText = currentAcc.userId;
+        document.getElementById('wallet-balance-amount').innerText = `${Number(currentAcc.balance).toFixed(2)} EGP`;
+        document.getElementById('cashback-summary-val').innerText = `${Number(currentAcc.cashback).toFixed(2)} EGP`;
+        document.getElementById('cashback-exact-val').innerText = `${Number(currentAcc.cashback).toFixed(2)} EGP`;
+
+        const items = storeDb.ledger.filter(x => x.userId === currentAcc.userId);
+        const container = document.getElementById('balance-ledger-items');
+        if (!items.length) {
+            container.innerHTML = '<p class="text-gray-500">لا توجد عمليات مسجلة بعد.</p>';
+        } else {
+            container.innerHTML = items.map(it => {
+                const statusText = it.status === 'confirmed'
+                    ? `<span class="text-emerald-400 font-bold">${it.replyText || GATEWAY_APPROVED_KEYWORD}</span>`
+                    : (it.status === 'expired' || it.status === 'cancelled' || it.status === 'rejected')
+                        ? `<span class="text-red-400 font-bold">${it.replyText || 'انتهت مدة التأكيد'}</span>`
+                        : '<span class="text-yellow-400 font-bold">بانتظار التأكيد</span>';
+                const labelType = it.type === 'deposit' ? 'إضافة رصيد' : (it.type === 'service' ? 'خدمة' : 'شحن أوردر');
+                const amountVal = Number(it.amount ?? it.net ?? 0).toFixed(2);
+                return `<div class="bg-gray-900/90 p-3 rounded-xl border border-gray-800 flex justify-between items-center gap-2">
+                    <div class="min-w-0">
+                        <p class="font-bold text-white truncate">${labelType} • ${statusText}</p>
+                        <p class="text-[11px] text-gray-500">${it.time} • ${it.reqId}</p>
+                    </div>
+                    <span class="font-bold gold-text shrink-0">${it.sign}${amountVal} EGP</span>
+                </div>`;
+            }).join('');
+        }
+    }
+
+    window.pocketMoneyDeduct = function (amount, meta) {
+        const val = Number(amount || 0);
+        if (val <= 0) return { ok: false, message: "أدخل مبلغاً صحيحاً." };
+        const acc = storeDb.currentUserId ? storeDb.accounts[storeDb.currentUserId] : null;
+        if (!acc) {
+            return { ok: false, message: "سجّل الدخول أو أنشئ حساباً أولاً." };
+        }
+        if (Number(acc.balance) < val) {
+            return { ok: false, message: "الرصيد غير كافٍ (المتاح: " + Number(acc.balance).toFixed(2) + " EGP)." };
+        }
+        const reqId = 'ORD-' + Date.now().toString().slice(-6);
+        const entry = {
+            reqId,
+            userId: acc.userId,
+            username: acc.username,
+            source: 'service',
+            type: 'service',
+            sign: '-',
+            amount: val,
+            meta: meta || {},
+            status: 'pending_worker',
+            replyText: 'جاري التأكيد',
+            time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+        };
+        storeDb.ledger.unshift(entry);
+        saveStoreDb(false);
+
+        submitOrderToWorkerAndWait({
+            reqId,
+            userId: acc.userId,
+            username: acc.username,
+            amount: val,
+            meta: meta || {}
+        }).then(({ ok, data }) => {
+            workerConnectionState.online = ok;
+            const item = storeDb.ledger.find(x => x.reqId === reqId);
+            if (!item) return;
+            const remoteStatus = (data && (data.status || (data.order && data.order.status))) || "";
+            if (ok && data && (remoteStatus === "confirmed" || remoteStatus === "approved" || remoteStatus === "done")) {
+                if (item.status !== "confirmed") {
+                    item.status = "confirmed";
+                    item.replyText = (data && (data.replyText || data.message)) || "تم التنفيذ";
+                    /* الخصم يتم على السيرفر عند التأكيد */
+                    saveStoreDb(true);
+                }
+            } else if (ok && data && (data.rejected || remoteStatus === "rejected" || remoteStatus === "cancelled" || remoteStatus === "failed")) {
+                item.status = "rejected";
+                item.replyText = (data && (data.replyText || data.message)) || "مرفوض من لوحة التحكم";
+                saveStoreDb(false);
+            } else {
+                item.status = "pending_admin";
+                item.replyText = "جاري التأكيد";
+                saveStoreDb(false);
+                let tries = 0;
+                const poll = setInterval(async () => {
+                    tries += 1;
+                    const ord = await pollOrderFromWorker(reqId, acc.userId);
+                    const st = ord && (ord.status || ord.state);
+                    if (st === "confirmed" || st === "approved" || st === "done") {
+                        clearInterval(poll);
+                        if (item.status !== "confirmed") {
+                            item.status = "confirmed";
+                            item.replyText = (ord && (ord.replyText || ord.message)) || "تم التنفيذ";
+                            /* الخصم يتم على السيرفر عند التأكيد */
+                            saveStoreDb(true);
+                            document.getElementById('gateway-approved-title').innerText = 'تم الشحن';
+                            openBalanceScreen('screen-gateway-approved');
+                        }
+                    } else if (st === "rejected" || st === "cancelled" || st === "failed") {
+                        clearInterval(poll);
+                        item.status = "rejected";
+                        item.replyText = (ord && (ord.replyText || ord.message)) || "مرفوض من لوحة التحكم";
+                        saveStoreDb(false);
+                        document.getElementById('order-rejected-text').innerText = 'أعد المحاولة في وقت لاحق';
+                        openBalanceScreen('screen-order-rejected');
+                    } else if (tries >= 24) {
+                        clearInterval(poll);
+                    }
+                }, 5000);
+            }
+        }).catch(() => {
+            workerConnectionState.online = false;
+            const item = storeDb.ledger.find(x => x.reqId === reqId);
+            if (item) {
+                item.status = "error";
+                item.replyText = "تعذر الاتصال، أعد المحاولة";
+                saveStoreDb(false);
+            }
+        });
+
+        return { ok: true, message: "تم استلام الطلب" };
+    };
+
+    function toggleCart(s) { document.getElementById('cart-sidebar').classList.toggle('active', s); if(s) window.history.pushState({view: 'cart'}, ''); }
+    function updateCartCount() { document.getElementById('cart-count').innerText = cart.length; updateFloatingCartButton(); }
+    function goBack() {
+        if (!document.getElementById('services-subview').classList.contains('hidden')) {
+            if (window.svcGoBack) window.svcGoBack();
+            else showHomeView();
+            return;
+        }
+        document.getElementById('game-view').classList.add('hidden');
+        document.getElementById('checkout-view').classList.add('hidden');
+        document.getElementById('balance-view').classList.add('hidden');
+        document.getElementById('home-view').classList.remove('hidden');
+    }
+    function goToCheckout() {
+        if(cart.length===0) return alert('السلة فارغة!');
+        toggleCart(false);
+        document.getElementById('checkout-balance-warning').innerText = '';
+        refreshBalanceView(false);
+        document.getElementById('game-view').classList.add('hidden');
+        document.getElementById('services-subview').classList.add('hidden');
+        document.getElementById('home-view').classList.add('hidden');
+        document.getElementById('balance-view').classList.add('hidden');
+        document.getElementById('checkout-view').classList.remove('hidden');
+        window.history.pushState({view: 'checkout'}, '');
+    }
+    function removeItem(i) { cart.splice(i, 1); renderCart(); updateCartCount(); refreshBalanceView(false); }
+
+    (function () {
+        const CONFIG = {
+            appTitle: "الخدمات",
+            services: [
+                { id: "employment", name: "التوظيف", sub: "طلب عمالة وتقديم على وظيفة", tier: "free", kind: "employment", row: 1, col: 1 },
+                { id: "health", name: "الخدمات الصحية", sub: "6 بيانات للتواصل", tier: "free", kind: "directory", row: 1, col: 2, items: [
+                    { name: "د. أحمد منصور", sub: "باطنة عامة — عيادة 1", phone: "01000000101" },
+                    { name: "د. سارة إبراهيم", sub: "أطفال — عيادة 2", phone: "01000000102" },
+                    { name: "د. محمود عبد الله", sub: "عظام — عيادة 3", phone: "01000000103" },
+                    { name: "د. هالة حسن", sub: "جلدية — عيادة 4", phone: "01000000104" },
+                    { name: "د. كريم سمير", sub: "أسنان — عيادة 5", phone: "01000000105" },
+                    { name: "د. إيمان عادل", sub: "تحاليل — عيادة 6", phone: "01000000106" }
+                ]},
+                { id: "legal", name: "الاستشارات القانونية", sub: "6 بيانات للتواصل", tier: "free", kind: "directory", row: 2, col: 1, items: [
+                    { name: "أ. طارق محمود", sub: "مدني وعقود — مكتب 1", phone: "01000000201" },
+                    { name: "أ. نجلاء سعيد", sub: "أحوال شخصية — مكتب 2", phone: "01000000202" },
+                    { name: "أ. وليد جمال", sub: "تجاري وشركات — مكتب 3", phone: "01000000203" },
+                    { name: "أ. داليا مصطفى", sub: "مستندات وعقود — مكتب 4", phone: "01000000204" },
+                    { name: "أ. حسام الدين علي", sub: "عمالي وتأمينات — مكتب 5", phone: "01000000205" },
+                    { name: "أ. مروة كمال", sub: "متابعة واستشارات — مكتب 6", phone: "01000000206" }
+                ]},
+                { id: "digital", name: "الخدمات الرقمية", sub: "شحن رصيد، أرضي ونت، ألعاب وبرامج، تحويلات، إعلانات جوجل، توصيل", tier: "paid", kind: "digital", row: 2, col: 2 },
+                { id: "maintenance", name: "خدمات الصيانة", sub: "موبايلات، كمبيوتر ولابتوب، صيانة ميكانيكية", tier: "paid", kind: "tiles", row: 3, col: 1, items: [
+                    { name: "صيانة موبايلات", sub: "شاشات، بطاريات، سوكت، مسارات، سوفت وير", svc: "صيانة موبايلات" },
+                    { name: "صيانة كمبيوتر ولابتوب", sub: "هاردوير، سوفت وير، صيانة وتجهيز", svc: "صيانة كمبيوتر ولابتوب" },
+                    { name: "صيانة ميكانيكية", sub: "توك توك، موتوسيكل، عربية، سكوتر", svc: "صيانة ميكانيكية (توك توك / موتوسيكل / عربية / سكوتر)" }
+                ]},
+                { id: "work", name: "خدمات الأعمال", sub: "أعمال منزلية وأعمال إنشائية", tier: "paid", kind: "work", row: 3, col: 2, scopes: [
+                    { id: "home", label: "أعمال منزلية", items: [
+                        { name: "كهربائي بيوت", sub: "كهرباء منزلية" },
+                        { name: "سباك بيوت", sub: "سباكة منزلية" },
+                        { name: "نجار (خشب)", sub: "نجارة وأعمال خشبية" }
+                    ]},
+                    { id: "construction", label: "أعمال إنشائية", items: [
+                        { name: "كهرباء إنشائية", sub: "تأسيس وتمديدات" },
+                        { name: "سباكة إنشائية", sub: "مياه وصرف وشبكات" },
+                        { name: "نجارة إنشائية", sub: "أعمال إنشائية" },
+                        { name: "كنترول", sub: "لوحات ودوائر تحكم" },
+                        { name: "عمالة / طلب عمال", sub: "توفير وتنسيق عمال" }
+                    ]}
+                ]}
+            ],
+            digital: [
+                { id: "topup", name: "شحن رصيد", sub: "فودافون، أورانج، اتصالات، وي", kind: "topup" },
+                { id: "landline", name: "الإنترنت والتليفون الأرضي", sub: "اختيار الخدمة", kind: "landline" },
+                { id: "games", name: "شحن الألعاب والبرامج", sub: "يفتح تلقائياً على الكل (6 ألعاب + 6 برامج)", kind: "games" },
+                { id: "transfers", name: "التحويلات والمحافظ", sub: "تنفيذ عملية تحويل مستقلة", kind: "transfers" },
+                { id: "ads", name: "خدمات إعلانات جوجل", sub: "متوقف", kind: "ads", disabled: true },
+                { id: "delivery", name: "خدمات التوصيل", sub: "أكل وشرب وطلبات", kind: "delivery" }
+            ],
+            carriers: ["فودافون", "أورانج", "اتصالات", "وي"],
+            topupTypes: ["شحن رصيد عادي", "شحن كارت فكة", "تجديد الباقات", "تجديد الإنترنت"],
+            flexPackages: [
+                { id: "fx1", name: "كارت فكة 10 (محدد مسبقاً)", price: 10 },
+                { id: "fx2", name: "كارت فكة 20 (محدد مسبقاً)", price: 20 },
+                { id: "fx3", name: "كارت فكة 30 (محدد مسبقاً)", price: 30 },
+                { id: "fx4", name: "باقة إضافية 50 (محدد مسبقاً)", price: 50 }
+            ],
+            games: [
+                { id: "g1", name: "لعبة 1 — باقة محددة", price: 150 },
+                { id: "g2", name: "لعبة 2 — باقة محددة", price: 100 },
+                { id: "g3", name: "لعبة 3 — باقة محددة", price: 120 },
+                { id: "g4", name: "لعبة 4 — باقة محددة", price: 90 },
+                { id: "g5", name: "لعبة 5 — باقة محددة", price: 140 },
+                { id: "g6", name: "لعبة 6 — باقة محددة", price: 110 }
+            ],
+            programs: [
+                { id: "p1", name: "برنامج 1 — باقة محددة", price: 80 },
+                { id: "p2", name: "برنامج 2 — باقة محددة", price: 120 },
+                { id: "p3", name: "برنامج 3 — باقة محددة", price: 95 },
+                { id: "p4", name: "برنامج 4 — باقة محددة", price: 75 },
+                { id: "p5", name: "برنامج 5 — باقة محددة", price: 110 },
+                { id: "p6", name: "برنامج 6 — باقة محددة", price: 85 }
+            ]
+        };
+
+        const q = (s, r = document) => r.querySelector(s);
+        const qa = (s, r = document) => Array.from(r.querySelectorAll(s));
+        let layoutMode = "grid";
+        let currentSvcState = { id: "root", params: {} };
+
+        function deduct(amount, meta) {
+            if (typeof window.pocketMoneyDeduct === "function") return window.pocketMoneyDeduct(amount, meta);
+            if (window.PocketMoney && typeof window.PocketMoney.deduct === "function") return window.PocketMoney.deduct(amount, meta);
+            return { ok: true, message: "تم تسجيل الطلب" };
+        }
+
+        function showMsg(el, ok, text) {
+            el.style.display = "block";
+            el.className = "svc-msg-box " + (ok ? "ok" : "err");
+            el.textContent = text;
+        }
+
+        function bindGroup(container, onPick) {
+            qa(".svc-choice-btn", container).forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    qa(".svc-choice-btn", container).forEach((x) => x.classList.remove("active"));
+                    btn.classList.add("active");
+                    onPick(btn.dataset.v);
+                });
+            });
+        }
+
+        const choiceHtml = (values, active) =>
+            values.map((v) => `<button type="button" class="svc-choice-btn ${v === active ? "active" : ""}" data-v="${v}">${v}</button>`).join("");
+
+        const RENDER = {};
+
+        RENDER.root = function (el) {
+            const tile = (s) => `
+                <button type="button" class="svc-tile-btn" data-svc-go="${s.id}" data-row="${s.row}" data-col="${s.col}" style="grid-column:${s.col};grid-row:${s.row};">
+                    <div class="svc-tile-head">
+                        <span class="svc-tile-title">${s.name}</span>
+                        <span class="svc-tier-badge ${s.tier}">${s.tier === "free" ? "مجاني" : "مدفوع"}</span>
+                    </div>
+                    <span class="svc-tile-sub">${s.sub}</span>
+                </button>`;
+            el.innerHTML = `
+                <div class="svc-bar">
+                    <div class="svc-bar-title"><h2>${CONFIG.appTitle}</h2></div>
+                    <div class="svc-toggle-group" id="svcViewToggle">
+                        <button type="button" class="svc-toggle-btn ${layoutMode === "grid" ? "active" : ""}" data-view="grid">شبكة</button>
+                        <button type="button" class="svc-toggle-btn ${layoutMode === "rows" ? "active" : ""}" data-view="rows">سطور</button>
+                    </div>
+                </div>
+                <div id="svcRootTiles" class="${layoutMode === "grid" ? "svc-layout-grid" : "svc-layout-rows"}">
+                    ${CONFIG.services.map((s) => tile(s)).join("")}
+                </div>`;
+            const viewBtns = qa("#svcViewToggle .svc-toggle-btn", el);
+            viewBtns.forEach((b) => b.addEventListener("click", () => {
+                viewBtns.forEach((x) => x.classList.remove("active"));
+                b.classList.add("active");
+                layoutMode = b.dataset.view;
+                const box = q("#svcRootTiles", el);
+                box.className = layoutMode === "grid" ? "svc-layout-grid" : "svc-layout-rows";
+                qa(".svc-tile-btn", box).forEach((t) => {
+                    t.style.gridColumn = layoutMode === "grid" ? String(t.dataset.col) : "";
+                    t.style.gridRow = layoutMode === "grid" ? String(t.dataset.row) : "";
+                });
+            }));
+        };
+
+        RENDER.employment = function (el) {
+            el.innerHTML = `
+                <div class="svc-choice-row" id="empMode">
+                    <button type="button" class="svc-choice-btn active" data-v="company">مطلوب عمال (شركات)</button>
+                    <button type="button" class="svc-choice-btn" data-v="seeker">عايز شغل (تقديم)</button>
+                </div>
+                <div id="empBody"></div>`;
+            const body = q("#empBody", el);
+            const form = (mode) => {
+                if (mode === "company") {
+                    body.innerHTML = `
+                        <div class="svc-field"><label>اسم الشركة / الجهة والوظيفة المطلوبة</label>
+                            <input id="ecJob" placeholder="مثال: شركة كذا — مطلوب فني/عامل" /></div>
+                        <div class="svc-field"><label>العدد المطلوب</label>
+                            <select id="ecCnt">${[1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`).join("")}<option>أكثر من 5</option></select></div>
+                        <button type="button" class="svc-primary-btn" id="ecBtn">حفظ طلب العمالة (مجاني)</button>
+                        <div id="ecMsg" class="svc-msg-box" style="display:none;"></div>`;
+                    q("#ecBtn", body).onclick = () => {
+                        const job = q("#ecJob", body).value.trim();
+                        if (!job) return showMsg(q("#ecMsg", body), false, "اكتب بيانات الشركة والوظيفة.");
+                        showMsg(q("#ecMsg", body), true, `تم تسجيل طلب عمالة مجاني (${job}) — العدد: ${q("#ecCnt", body).value}.`);
+                    };
+                } else {
+                    body.innerHTML = `
+                        <div class="svc-field"><label>الوظيفة / ما تعرف تشتغله</label>
+                            <input id="esSkill" placeholder="مثال: كهرباء، كنترول، سباكة..." /></div>
+                        <div class="svc-field"><label>الاسم ورقم التليفون</label>
+                            <input id="esCon" placeholder="الاسم — رقم التليفون" /></div>
+                        <button type="button" class="svc-primary-btn" id="esBtn">إرسال طلب التوظيف (مجاني)</button>
+                        <div id="esMsg" class="svc-msg-box" style="display:none;"></div>`;
+                    q("#esBtn", body).onclick = () => {
+                        const sk = q("#esSkill", body).value.trim();
+                        const ct = q("#esCon", body).value.trim();
+                        if (!sk || !ct) return showMsg(q("#esMsg", body), false, "أدخل الوظيفة والاسم ورقم التليفون.");
+                        showMsg(q("#esMsg", body), true, `تم تسجيل بيانات الباحث عن عمل مجاناً (${sk} — ${ct}).`);
+                    };
+                }
+            };
+            bindGroup(q("#empMode", el), form);
+            form("company");
+        };
+
+        RENDER.digital = function (el) {
+            el.innerHTML = `<div class="svc-tiles-grid">${CONFIG.digital.map((d) => `
+                <button type="button" class="svc-tile-btn" ${d.disabled ? "disabled" : ""} data-svc-go="${d.id}">
+                    <span class="svc-tile-title">${d.name}</span>
+                    <span class="svc-tile-sub">${d.sub}</span>
+                </button>`).join("")}</div>`;
+        };
+
+        RENDER.directory = function (el, svc) {
+            el.innerHTML = `<div class="svc-dir-grid">${svc.items.map((it) => `
+                <div class="svc-dir-card">
+                    <strong>${it.name}</strong>
+                    <div class="svc-tile-sub">${it.sub}</div>
+                    <div class="svc-dir-phone">${it.phone}</div>
+                </div>`).join("")}</div>`;
+        };
+
+        RENDER.tiles = function (el, svc) {
+            el.innerHTML = `<div class="svc-tiles-grid">${svc.items.map((it) => `
+                <button type="button" class="svc-tile-btn" data-svc-go="order" data-svc="${it.svc}">
+                    <span class="svc-tile-title">${it.name}</span>
+                    <span class="svc-tile-sub">${it.sub}</span>
+                </button>`).join("")}</div>`;
+        };
+
+        RENDER.work = function (el, svc) {
+            el.innerHTML = `<div class="svc-choice-row" id="wkScope">${svc.scopes.map((s, i) =>
+                `<button type="button" class="svc-choice-btn ${i === 0 ? "active" : ""}" data-v="${s.id}">${s.label}</button>`).join("")}</div>
+                <div id="wkBody" class="svc-tiles-grid"></div>`;
+            const draw = (id) => {
+                const scope = svc.scopes.find((s) => s.id === id);
+                q("#wkBody", el).innerHTML = scope.items.map((it) => `
+                    <button type="button" class="svc-tile-btn" data-svc-go="order" data-svc="${it.name}">
+                        <span class="svc-tile-title">${it.name}</span>
+                        <span class="svc-tile-sub">${it.sub}</span>
+                    </button>`).join("");
+            };
+            bindGroup(q("#wkScope", el), draw);
+            draw(svc.scopes[0].id);
+        };
+
+        RENDER.topup = function (el) {
+            const pkgTypes = ["تجديد الباقات", "باقات الإنترنت"];
+            el.innerHTML = `
+                <div class="svc-field"><label>اختر الشركة</label>
+                    <div class="svc-choice-row" id="tpCar">${choiceHtml(CONFIG.carriers, CONFIG.carriers[0])}</div></div>
+                <div class="svc-field"><label>اختر نوع الخدمة</label>
+                    <div class="svc-choice-row" id="tpType">${choiceHtml(["شحن رصيد", "تجديد الباقات", "باقات الإنترنت", "كروت فكة"], "شحن رصيد")}</div></div>
+
+                <div id="tpFlexSection" style="display:none;">
+                    <div class="svc-field"><label>اختر كارت الفكة</label><select id="tpFlexSel"></select></div>
+                    <div class="svc-field"><label>اكتب الرقم</label><input type="tel" id="tpFlexP1" placeholder="أدخل الرقم" autocomplete="off" /></div>
+                    <div class="svc-field"><label>تأكيد الرقم</label><input type="tel" id="tpFlexP2" placeholder="أعد كتابة الرقم" autocomplete="off" /></div>
+                    <div class="grid grid-cols-2 gap-3 mb-3">
+                        <div><label class="block text-xs font-bold mb-1">المبلغ</label><input id="tpFlexAmt" type="text" readonly class="w-full bg-black border border-gray-700 p-3 rounded-xl font-bold" /></div>
+                        <div><label class="block text-xs font-bold mb-1">الإجمالي</label><input id="tpFlexTot" type="text" readonly class="w-full bg-black border border-yellow-600/50 p-3 rounded-xl font-bold gold-text" /></div>
+                    </div>
+                    <button type="button" class="svc-primary-btn" id="tpFlexBtn">دفع</button>
+                </div>
+
+                <div id="tpBalanceSection">
+                    <div class="svc-field"><label>اكتب الرقم</label><input type="tel" id="tp1" placeholder="أدخل الرقم" autocomplete="off" /></div>
+                    <div class="svc-field"><label>تأكيد الرقم</label><input type="tel" id="tp2" placeholder="أعد كتابة الرقم" autocomplete="off" /></div>
+                    <div class="svc-field"><label>المبلغ</label><input type="number" id="tpAmt" placeholder="أدخل المبلغ" min="1" step="0.01" /></div>
+                    <div class="svc-field"><label>الإجمالي</label><input type="text" id="tpTot" readonly class="w-full bg-black border border-yellow-600/50 p-3 rounded-xl font-bold gold-text" /></div>
+                    <button type="button" class="svc-primary-btn" id="tpBtn">دفع</button>
+                </div>
+
+                <div id="tpPkgSection" style="display:none;">
+                    <div class="svc-field"><label>الرقم / الخط</label><input type="tel" id="tpPkgNum" placeholder="أدخل الرقم" autocomplete="off" /></div>
+                    <div id="tpPkgStatus" class="svc-msg-box" style="display:none;"></div>
+                    <div id="tpPkgPriceFields" style="display:none;" class="grid grid-cols-2 gap-3 my-3">
+                        <div><label class="block text-xs font-bold mb-1">المبلغ</label><input type="text" id="tpPkgAmt" readonly class="w-full bg-black border border-gray-700 p-3 rounded-xl font-bold" /></div>
+                        <div><label class="block text-xs font-bold mb-1">الإجمالي</label><input type="text" id="tpPkgTot" readonly class="w-full bg-black border border-yellow-600/50 p-3 rounded-xl font-bold gold-text" /></div>
+                    </div>
+                    <button type="button" class="svc-primary-btn" id="tpPkgActionBtn">فحص</button>
+                </div>
+
+                <div id="tpMsg" class="svc-msg-box" style="display:none;"></div>`;
+
+            let car = CONFIG.carriers[0];
+            let mode = "شحن رصيد";
+            let pkgStage = "inspect"; // "inspect" | "pay"
+            let inspectedPkgBase = 0;
+
+            const flexList = (CONFIG.remotePackages && CONFIG.remotePackages.flex) || CONFIG.flexPackages || [];
+            q("#tpFlexSel", el).innerHTML = flexList.map((f) =>
+                `<option value="${f.id}" data-price="${f.price}" data-name="${f.name}">${f.name} — ${f.price} جنيه</option>`).join("");
+
+            const updateFlexCalc = () => {
+                const opt = q("#tpFlexSel", el).options[q("#tpFlexSel", el).selectedIndex];
+                const base = opt ? parseFloat(opt.dataset.price) || 0 : 0;
+                const tot = +(base * (1 + ORDER_SHIPPING_FEE_RATE)).toFixed(2);
+                q("#tpFlexAmt", el).value = base ? base.toFixed(2) : "0.00";
+                q("#tpFlexTot", el).value = base ? tot.toFixed(2) : "0.00";
+            };
+
+            const updateBalanceCalc = () => {
+                const amt = parseFloat(q("#tpAmt", el).value) || 0;
+                const tot = +(amt * (1 + CARRIER_TOPUP_FEE_RATE)).toFixed(2);
+                q("#tpTot", el).value = amt > 0 ? tot.toFixed(2) : "0.00";
+            };
+
+            const applyModeUI = () => {
+                q("#tpMsg", el).style.display = "none";
+                q("#tpBalanceSection", el).style.display = mode === "شحن رصيد" ? "block" : "none";
+                q("#tpFlexSection", el).style.display = mode === "كروت فكة" ? "block" : "none";
+                q("#tpPkgSection", el).style.display = pkgTypes.includes(mode) ? "block" : "none";
+                if (mode === "كروت فكة") updateFlexCalc();
+                if (mode === "شحن رصيد") updateBalanceCalc();
+                if (pkgTypes.includes(mode)) {
+                    pkgStage = "inspect";
+                    inspectedPkgBase = 0;
+                    q("#tpPkgStatus", el).style.display = "none";
+                    q("#tpPkgPriceFields", el).style.display = "none";
+                    q("#tpPkgActionBtn", el).textContent = "فحص";
+                    q("#tpPkgActionBtn", el).disabled = false;
+                }
+            };
+
+            bindGroup(q("#tpCar", el), (v) => { car = v; applyModeUI(); });
+            bindGroup(q("#tpType", el), (v) => { mode = v; applyModeUI(); });
+            q("#tpFlexSel", el).onchange = updateFlexCalc;
+            q("#tpAmt", el).oninput = updateBalanceCalc;
+            applyModeUI();
+
+            q("#tpBtn", el).onclick = () => {
+                const p1 = q("#tp1", el).value.trim(), p2 = q("#tp2", el).value.trim();
+                const amt = parseFloat(q("#tpAmt", el).value) || 0;
+                const m = q("#tpMsg", el);
+                if (!p1 || !p2) return showMsg(m, false, "اكتب الرقم في الخانتين.");
+                if (p1 !== p2) return showMsg(m, false, "الرقمان غير متطابقين.");
+                if (amt <= 0) return showMsg(m, false, "أدخل مبلغاً صحيحاً.");
+                const total = +(amt * (1 + CARRIER_TOPUP_FEE_RATE)).toFixed(2);
+                const res = deduct(total, { carrier: car, type: "شحن رصيد", phone: p1, amount: amt, total, rate: CARRIER_TOPUP_FEE_RATE });
+                showMsg(m, res.ok, res.ok ? `جاري الدفع (${car} — ${p1}) — ${res.message}` : (res.message || "تعذر الخصم."));
+            };
+
+            q("#tpFlexBtn", el).onclick = () => {
+                const p1 = q("#tpFlexP1", el).value.trim(), p2 = q("#tpFlexP2", el).value.trim();
+                const opt = q("#tpFlexSel", el).options[q("#tpFlexSel", el).selectedIndex];
+                const base = opt ? parseFloat(opt.dataset.price) || 0 : 0;
+                const total = +(base * (1 + ORDER_SHIPPING_FEE_RATE)).toFixed(2);
+                const m = q("#tpMsg", el);
+                if (!p1 || !p2) return showMsg(m, false, "اكتب الرقم في الخانتين.");
+                if (p1 !== p2) return showMsg(m, false, "الرقمان غير متطابقين.");
+                if (base <= 0) return showMsg(m, false, "اختر باقة صحيحة.");
+                const res = deduct(total, { carrier: car, type: "كروت فكة", item: opt.dataset.name, phone: p1, amount: base, total, rate: ORDER_SHIPPING_FEE_RATE });
+                showMsg(m, res.ok, res.ok ? `جاري الدفع (${car} — ${opt.dataset.name}) — ${res.message}` : (res.message || "تعذر الخصم."));
+            };
+
+            q("#tpPkgActionBtn", el).onclick = async () => {
+                const num = q("#tpPkgNum", el).value.trim();
+                const statusBox = q("#tpPkgStatus", el);
+                const btn = q("#tpPkgActionBtn", el);
+                const m = q("#tpMsg", el);
+                if (!num) return showMsg(m, false, "أدخل الرقم أولاً.");
+
+                if (pkgStage === "inspect") {
+                    const reqId = "PKG-CHK-" + Date.now().toString().slice(-6);
+                    statusBox.style.display = "block";
+                    statusBox.className = "svc-msg-box";
+                    statusBox.textContent = "جاري الطلب";
+                    btn.disabled = true;
+
+                    await submitOrderToWorkerAndWait({
+                        action: "inspect_carrier_package",
+                        reqId,
+                        carrier: car,
+                        serviceType: mode,
+                        number: num
+                    }).catch(() => {});
+
+                    let receivedAmt = 0;
+                    for (let i = 0; i < 12; i++) {
+                        await new Promise((r) => setTimeout(r, 2000));
+                        const ord = await pollOrderFromWorker(reqId, storeDb.currentUserId);
+                        const rawAmt = ord && (ord.amount ?? ord.price ?? ord.packageAmount ?? ord.replyAmount ?? (ord.data && ord.data.amount));
+                        const parsed = parseFloat(rawAmt);
+                        if (!isNaN(parsed) && parsed > 0) {
+                            receivedAmt = parsed;
+                            break;
+                        }
+                    }
+
+                    statusBox.style.display = "none";
+                    btn.disabled = false;
+
+                    if (receivedAmt > 0) {
+                        inspectedPkgBase = receivedAmt;
+                        const totalWith1 = +(receivedAmt * (1 + ORDER_SHIPPING_FEE_RATE)).toFixed(2);
+                        q("#tpPkgAmt", el).value = receivedAmt.toFixed(2);
+                        q("#tpPkgTot", el).value = totalWith1.toFixed(2);
+                        q("#tpPkgPriceFields", el).style.display = "grid";
+                        pkgStage = "pay";
+                        btn.textContent = "دفع";
+                    } else {
+                        showMsg(m, false, "جاري التأكيد، أعد المحاولة بعد لحظات.");
+                    }
+                    return;
+                }
+
+                // مرحلة الدفع بعد وصول القيمة
+                const base = inspectedPkgBase || parseFloat(q("#tpPkgAmt", el).value) || 0;
+                if (base <= 0) return showMsg(m, false, "القيمة غير متاحة.");
+                const totalWith1 = +(base * (1 + ORDER_SHIPPING_FEE_RATE)).toFixed(2);
+                statusBox.style.display = "block";
+                statusBox.className = "svc-msg-box";
+                statusBox.textContent = "جاري الدفع";
+                const res = deduct(totalWith1, { carrier: car, type: mode, phone: num, amount: base, total: totalWith1, rate: ORDER_SHIPPING_FEE_RATE });
+                showMsg(m, res.ok, res.ok ? `جاري الدفع — ${res.message}` : (res.message || "تعذر الخصم."));
+            };
+        };
+
+        RENDER.landline = function (el) {
+            el.innerHTML = `
+                <div class="svc-field"><label>اختر نوع الاشتراك</label>
+                    <select id="lnKind"><option>تليفون أرضي</option><option>إنترنت أرضي</option></select></div>
+                <div class="svc-field"><label>رقم التليفون الأرضي / الخط</label><input id="lnNum" placeholder="أدخل الرقم" /></div>
+                <div id="lnStatus" class="svc-msg-box" style="display:none;"></div>
+                <div id="lnPriceFields" style="display:none;" class="grid grid-cols-2 gap-3 my-3">
+                    <div><label class="block text-xs font-bold mb-1">المبلغ</label><input type="text" id="lnAmt" readonly class="w-full bg-black border border-gray-700 p-3 rounded-xl font-bold" /></div>
+                    <div><label class="block text-xs font-bold mb-1">الإجمالي</label><input type="text" id="lnTot" readonly class="w-full bg-black border border-yellow-600/50 p-3 rounded-xl font-bold gold-text" /></div>
+                </div>
+                <button type="button" class="svc-primary-btn" id="lnActionBtn">فحص</button>
+                <div id="lnFin" class="svc-msg-box" style="display:none;"></div>`;
+
+            let lnStage = "inspect"; // "inspect" | "pay"
+            let inspectedBillBase = 0;
+
+            q("#lnActionBtn", el).onclick = async () => {
+                const kind = q("#lnKind", el).value;
+                const num = q("#lnNum", el).value.trim();
+                const statusBox = q("#lnStatus", el);
+                const btn = q("#lnActionBtn", el);
+                const fin = q("#lnFin", el);
+                if (!num) return showMsg(fin, false, "أدخل الرقم أولاً.");
+
+                if (lnStage === "inspect") {
+                    const inspectId = "CHK-" + Date.now().toString().slice(-6);
+                    fin.style.display = "none";
+                    statusBox.style.display = "block";
+                    statusBox.className = "svc-msg-box";
+                    statusBox.textContent = "جاري الطلب";
+                    btn.disabled = true;
+
+                    await submitOrderToWorkerAndWait({
+                        action: "inspect_landline",
+                        reqId: inspectId,
+                        kind,
+                        number: num
+                    }).catch(() => {});
+
+                    let foundBill = 0;
+                    for (let i = 0; i < 12; i++) {
+                        await new Promise((r) => setTimeout(r, 2000));
+                        const ord = await pollOrderFromWorker(inspectId, storeDb.currentUserId);
+                        const rawVal = ord && (ord.amount ?? ord.billAmount ?? ord.invoiceAmount ?? ord.replyAmount ?? (ord.data && ord.data.amount));
+                        const parsed = parseFloat(rawVal);
+                        if (!isNaN(parsed) && parsed > 0) {
+                            foundBill = parsed;
+                            break;
+                        }
+                    }
+
+                    statusBox.style.display = "none";
+                    btn.disabled = false;
+
+                    if (foundBill > 0) {
+                        inspectedBillBase = foundBill;
+                        const totalWith1 = +(foundBill * (1 + ORDER_SHIPPING_FEE_RATE)).toFixed(2);
+                        q("#lnAmt", el).value = foundBill.toFixed(2);
+                        q("#lnTot", el).value = totalWith1.toFixed(2);
+                        q("#lnPriceFields", el).style.display = "grid";
+                        lnStage = "pay";
+                        btn.textContent = "دفع";
+                    } else {
+                        showMsg(fin, false, "جاري التأكيد، أعد المحاولة بعد لحظات.");
+                    }
+                    return;
+                }
+
+                const base = inspectedBillBase || parseFloat(q("#lnAmt", el).value) || 0;
+                if (base <= 0) return showMsg(fin, false, "القيمة غير متاحة.");
+                const totalWith1 = +(base * (1 + ORDER_SHIPPING_FEE_RATE)).toFixed(2);
+                statusBox.style.display = "block";
+                statusBox.className = "svc-msg-box";
+                statusBox.textContent = "جاري الدفع";
+                const res = deduct(totalWith1, { kind, num, amount: base, total: totalWith1, rate: ORDER_SHIPPING_FEE_RATE });
+                showMsg(fin, res.ok, res.ok ? `جاري الدفع — ${res.message}` : (res.message || "تعذر الخصم."));
+            };
+        };
+
+        RENDER.games = function (el) {
+            el.innerHTML = `
+                <div class="svc-choice-row" id="gpTabs">
+                    <button type="button" class="svc-choice-btn active" data-v="all">الكل (${CONFIG.games.length + CONFIG.programs.length})</button>
+                    <button type="button" class="svc-choice-btn" data-v="games">ألعاب (${CONFIG.games.length})</button>
+                    <button type="button" class="svc-choice-btn" data-v="programs">برامج (${CONFIG.programs.length})</button>
+                </div>
+                <div class="svc-field"><label>اختر الباقة المحددة مسبقاً (السعر محدد من الباقة)</label><select id="gpSel"></select></div>
+                <div id="gpPriceInfo" class="svc-msg-box"></div>
+                <div class="svc-field" style="margin-top:12px;"><label>بيانات الحساب</label><input id="gpAcc" placeholder="أدخل بيانات الحساب" /></div>
+                <button type="button" class="svc-primary-btn" id="gpBtn">تأكيد الطلب</button>
+                <div id="gpMsg" class="svc-msg-box" style="display:none;"></div>`;
+            let tab = "all";
+            const updatePkgBox = () => {
+                const sel = q("#gpSel", el);
+                const opt = sel.options[sel.selectedIndex];
+                if (!opt) return;
+                const base = parseFloat(opt.dataset.price) || 0;
+                const total = +(base * (1 + ORDER_SHIPPING_FEE_RATE)).toFixed(2);
+                q("#gpPriceInfo", el).textContent = `الإجمالي: ${total.toFixed(2)} جنيه`;
+            };
+            const fill = () => {
+                const list = tab === "games" ? CONFIG.games : tab === "programs" ? CONFIG.programs : [...CONFIG.games, ...CONFIG.programs];
+                q("#gpSel", el).innerHTML = list.map((it) =>
+                    `<option value="${it.id}" data-price="${it.price}" data-name="${it.name}">${it.name} — ${it.price} جنيه</option>`).join("");
+                updatePkgBox();
+            };
+            bindGroup(q("#gpTabs", el), (v) => { tab = v; fill(); });
+            q("#gpSel", el).onchange = updatePkgBox;
+            fill();
+            q("#gpBtn", el).onclick = () => {
+                const sel = q("#gpSel", el);
+                const opt = sel.options[sel.selectedIndex];
+                const name = opt.dataset.name, base = parseFloat(opt.dataset.price);
+                const total = +(base * (1 + ORDER_SHIPPING_FEE_RATE)).toFixed(2);
+                const acc = q("#gpAcc", el).value.trim() || "غير محدد";
+                const res = deduct(total, { mode: tab, item: name, basePrice: base, account: acc });
+                showMsg(q("#gpMsg", el), res.ok, res.ok ? "جاري التأكيد" : res.message || "تعذر الطلب.");
+            };
+        };
+
+        RENDER.transfers = function (el) {
+            el.innerHTML = `
+                <div class="svc-field"><label>تفاصيل التحويل / المحفظة</label><input id="trDet" placeholder="اكتب جهة أو رقم التحويل" /></div>
+                <div class="svc-field"><label>المبلغ</label><input type="number" id="trAmt" placeholder="أدخل المبلغ" min="1" step="0.01" /></div>
+                <div class="svc-field"><label>الإجمالي</label><input type="text" id="trTot" readonly class="w-full bg-black border border-yellow-600/50 p-3 rounded-xl font-bold gold-text" /></div>
+                <button type="button" class="svc-primary-btn" id="trBtn">دفع</button>
+                <div id="trMsg" class="svc-msg-box" style="display:none;"></div>`;
+            const updateTrTot = () => {
+                const amt = parseFloat(q("#trAmt", el).value) || 0;
+                const tot = +(amt * (1 + ORDER_SHIPPING_FEE_RATE)).toFixed(2);
+                q("#trTot", el).value = amt > 0 ? tot.toFixed(2) : "0.00";
+                return { amt, tot };
+            };
+            q("#trAmt", el).oninput = updateTrTot;
+            updateTrTot();
+            q("#trBtn", el).onclick = () => {
+                const det = q("#trDet", el).value.trim();
+                const { amt, tot } = updateTrTot();
+                const m = q("#trMsg", el);
+                if (!det || amt <= 0) return showMsg(m, false, "أدخل بيانات التحويل والمبلغ.");
+                const res = deduct(tot, { type: "transfer", details: det, amount: amt, total: tot, rate: ORDER_SHIPPING_FEE_RATE });
+                showMsg(m, res.ok, res.ok ? `جاري الدفع — ${res.message}` : (res.message || "تعذر الخصم."));
+            };
+        };
+
+        RENDER.ads = function (el) {
+            el.innerHTML = `<div class="svc-msg-box">خدمات إعلانات جوجل متوقفة حالياً.</div>`;
+        };
+
+        RENDER.delivery = function (el) {
+            el.innerHTML = `
+                <div class="svc-field"><label>تفاصيل الطلب (أكل وشرب / طلبات)</label><input id="dvDet" placeholder="اكتب الأصناف أو تفاصيل التوصيل" /></div>
+                <div class="svc-field"><label>المبلغ (بالجنيه)</label><input type="number" id="dvAmt" placeholder="0" min="0" step="0.01" /></div>
+                <button type="button" class="svc-primary-btn" id="dvBtn">تأكيد طلب التوصيل</button>
+                <div id="dvMsg" class="svc-msg-box" style="display:none;"></div>`;
+            q("#dvBtn", el).onclick = () => {
+                const det = q("#dvDet", el).value.trim(), amt = parseFloat(q("#dvAmt", el).value) || 0;
+                const m = q("#dvMsg", el);
+                if (!det) return showMsg(m, false, "اكتب تفاصيل التوصيل.");
+                if (amt > 0) {
+                    const total = +(amt * (1 + ORDER_SHIPPING_FEE_RATE)).toFixed(2);
+                    const res = deduct(total, { type: "delivery", details: det, amount: amt, total, rate: ORDER_SHIPPING_FEE_RATE });
+                    return showMsg(m, res.ok, res.ok ? `تم تأكيد التوصيل — ${res.message}` : res.message || "تعذر الخصم.");
+                }
+                showMsg(m, true, `تم إرسال طلب التوصيل (${det}).`);
+            };
+        };
+
+        RENDER.order = function (el, params) {
+            const svc = params.svc || "طلب خدمة";
+            el.innerHTML = `
+                <div class="svc-field"><label>تفاصيل الطلب</label><input id="odDesc" placeholder="اكتب تفاصيل الطلب" /></div>
+                <div class="svc-field"><label>المبلغ (بالجنيه — اختياري)</label><input type="number" id="odAmt" placeholder="0" min="0" step="0.01" /></div>
+                <button type="button" class="svc-primary-btn" id="odBtn">تأكيد الطلب</button>
+                <div id="odMsg" class="svc-msg-box" style="display:none;"></div>`;
+            q("#odBtn", el).onclick = () => {
+                const desc = q("#odDesc", el).value.trim() || "طلب خدمة";
+                const amt = parseFloat(q("#odAmt", el).value) || 0;
+                const m = q("#odMsg", el);
+                if (amt > 0) {
+                    const total = +(amt * (1 + ORDER_SHIPPING_FEE_RATE)).toFixed(2);
+                    const res = deduct(total, { service: svc, desc, amount: amt, total, rate: ORDER_SHIPPING_FEE_RATE });
+                    return showMsg(m, res.ok, res.ok ? `تم تأكيد (${svc}) — ${res.message}` : res.message || "تعذر الخصم.");
+                }
+                showMsg(m, true, `تم تسجيل طلب (${svc}): ${desc}`);
+            };
+        };
+
+        function findScreen(id) {
+            if (id === "root") return { name: CONFIG.appTitle, tag: "", render: RENDER.root };
+            if (id === "order") return { name: "طلب خدمة", tag: "", render: RENDER.order };
+            const s = CONFIG.services.find((x) => x.id === id);
+            if (s) return { name: s.name, tag: s.tier === "free" ? "مجاني" : "مدفوع", render: RENDER[s.kind], svc: s };
+            const d = CONFIG.digital.find((x) => x.id === id);
+            if (d) return { name: d.name, tag: "مدفوع", render: RENDER[d.kind] };
+            return null;
+        }
+
+        function renderServiceState(st, pushHist = false) {
+            const id = st && st.id ? st.id : "root";
+            const params = (st && st.params) || {};
+            const def = findScreen(id) || findScreen("root");
+            const realId = findScreen(id) ? id : "root";
+            currentSvcState = { id: realId, params };
+
+            if (pushHist) {
+                try {
+                    window.history.pushState({ view: "svc", svcState: currentSvcState }, "", "#/svc/" + realId);
+                } catch (_) {}
+            }
+
+            if (realId === "root") {
+                document.getElementById("balance-view").classList.add("hidden");
+                document.getElementById("services-subview").classList.add('hidden');
+                document.getElementById("game-view").classList.add('hidden');
+                document.getElementById("checkout-view").classList.add('hidden');
+                document.getElementById("home-view").classList.remove('hidden');
+                const rootBox = document.getElementById("services-home-root");
+                rootBox.innerHTML = "";
+                RENDER.root(rootBox);
+                return;
+            }
+
+            document.getElementById("home-view").classList.add('hidden');
+            document.getElementById("balance-view").classList.add('hidden');
+            document.getElementById("game-view").classList.add('hidden');
+            document.getElementById("checkout-view").classList.add('hidden');
+            const subView = document.getElementById("services-subview");
+            subView.classList.remove('hidden');
+
+            const subPanel = document.getElementById("svc-sub-panel");
+            const parent = def.svc ? def.svc : null;
+            subPanel.innerHTML = `
+                <div class="svc-bar">
+                    <div class="svc-bar-title">
+                        <button type="button" class="svc-choice-btn" id="svcBackBtn"><i class="fas fa-arrow-right ml-1"></i> رجوع</button>
+                        <h3>${realId === "order" ? params.svc || def.name : def.name}</h3>
+                        ${def.tag ? `<span class="svc-tag">${def.tag}</span>` : ""}
+                    </div>
+                </div>
+                <div id="svcSubBody"></div>`;
+
+            const body = document.createElement("div");
+            def.render(body, parent || params);
+            q("#svcSubBody", subPanel).appendChild(body);
+            q("#svcBackBtn", subPanel).onclick = () => window.svcGoBack();
+            window.scrollTo(0, 0);
+        }
+
+        window.renderServicesHome = function () {
+            currentSvcState = { id: "root", params: {} };
+            const rootBox = document.getElementById("services-home-root");
+            rootBox.innerHTML = "";
+            RENDER.root(rootBox);
+        };
+
+        window.svcGoBack = function () {
+            if (currentSvcState.id && currentSvcState.id !== "root") {
+                try {
+                    window.history.back();
+                } catch (_) {
+                    renderServiceState({ id: "root", params: {} }, false);
+                }
+            } else {
+                renderServiceState({ id: "root", params: {} }, false);
+            }
+        };
+
+        document.addEventListener("click", (e) => {
+            const dg = e.target.closest('[data-svc-go="digital"]');
+            if (dg) {
+                e.preventDefault();
+                e.stopPropagation();
+                dv2OpenHome();
+                return;
+            }
+            const g = e.target.closest("[data-svc-go]");
+            if (!g || g.disabled) return;
+            if (currentSvcState.id === "root") {
+                try {
+                    window.history.replaceState({ view: "svc", svcState: { id: "root", params: {} } }, "", "#/svc/root");
+                } catch (_) {}
+            }
+            renderServiceState({ id: g.dataset.svcGo, params: { svc: g.dataset.svc } }, true);
+        });
+
+        function installStepBackHandler() {
+            try {
+                window.history.replaceState({ view: "svc", svcState: { id: "root", params: {} } }, "", "#/svc/root");
+            } catch (_) {}
+
+            window.addEventListener("popstate", (e) => {
+                const st = e.state;
+                if (st && st.view === "svc" && st.svcState) {
+                    renderServiceState(st.svcState, false);
+                    return;
+                }
+                if (!document.getElementById('checkout-view').classList.contains('hidden')) {
+                    document.getElementById('checkout-view').classList.add('hidden');
+                    document.getElementById('home-view').classList.remove('hidden');
+                } else if (!document.getElementById('balance-view').classList.contains('hidden')) {
+                    showHomeView();
+                } else if (!document.getElementById('services-subview').classList.contains('hidden')) {
+                    renderServiceState({ id: "root", params: {} }, false);
+                } else if (!document.getElementById('game-view').classList.contains('hidden')) {
+                    showHomeView();
+                } else if (document.getElementById('cart-sidebar').classList.contains('active')) {
+                    toggleCart(false);
+                } else {
+                    renderServiceState({ id: "root", params: {} }, false);
+                }
+            });
+        }
+
+        function sendClientHeartbeat() {
+            const acc = storeDb.currentUserId ? storeDb.accounts[storeDb.currentUserId] : null;
+            fetch(workerUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Accept": "application/json" },
+                body: JSON.stringify({
+                    action: "client_heartbeat",
+                    siteUrl: window.location.href || "https://sh7namax.github.io/Sh7naMax/#/svc/root",
+                    deviceId: (acc && acc.userId) || "web-client"
+                })
+            }).catch(() => {});
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            checkWorkerAndSync(storeDb.currentUserId || null);
+            sendClientHeartbeat();
+            setInterval(sendClientHeartbeat, 10000);
+            installStepBackHandler();
+            window.renderServicesHome();
+            refreshBalanceView(true).then(() => { resumePendingDeposits(); resumePendingDepositScreen(); });
+        });
+    })();
+
+    /* ===== الخدمات الرقمية (الوحدة الجديدة) ===== */
+    const DV2 = { catalog: null, stack: [], poll: null, tick: null, reqId: null, base: 0, orderState: null };
+    const DV2_TIMEOUT_SEC = 15 * 60;
+
+    function dv2Open() {
+        const box = document.getElementById('dv2');
+        if (box.classList.contains('hidden')) {
+            // لازم يكون فيه سجل في تاريخ المتصفح من أول لحظة، عشان زرار الرجوع ما يطلعش من الموقع
+            try { history.pushState({ view: 'dv2', n: 0 }, ''); } catch (_) {}
+        }
+        box.classList.remove('hidden');
+    }
+    function dv2Close() {
+        dv2StopTimers();
+        DV2.stack = [];
+        document.getElementById('dv2').classList.add('hidden');
+    }
+    // زرار الرجوع في الصفحة وزرار الرجوع في الموبايل/المتصفح: خطوة ورا بس
+    function dv2Back() {
+        if (DV2.stack.length > 1) {
+            history.back();
+        } else {
+            dv2Close();
+        }
+    }
+    function dv2Push(fn) {
+        DV2.stack.push(fn);
+        try { history.pushState({ view: 'dv2', n: DV2.stack.length }, ''); } catch (_) {}
+        fn();
+    }
+    window.addEventListener('popstate', (e) => {
+        if (document.getElementById('dv2').classList.contains('hidden')) return;
+        e.stopImmediatePropagation();
+        if (DV2.stack.length > 1) {
+            DV2.stack.pop();
+            const top = DV2.stack[DV2.stack.length - 1];
+            if (top) top();
+        } else {
+            dv2Close();
+        }
+    }, true);
+    // نشيل كلمة "مؤقت" من أي اسم جاي من الكتالوج قبل العرض
+    function dv2Clean(s) {
+        return String(s || '').replace(/\s*\(مؤقت\)/g, '').replace(/مؤقت[ةاً]*/g, '').replace(/\s{2,}/g, ' ').trim();
+    }
+    function dv2Set(title, html) {
+        document.getElementById('dv2-title').innerText = dv2Clean(title);
+        document.getElementById('dv2-body').innerHTML = dv2Clean(html);
+    }
+    function dv2Btn(label, cls) {
+        return `<button class="${cls || 'w-full gold-bg text-black font-extrabold py-3.5 rounded-2xl text-sm'}">${label}</button>`;
+    }
+    function dv2Money(n) {
+        return Number(n || 0).toFixed(2) + ' جنيه';
+    }
+
+    async function dv2LoadCatalog() {
+        if (DV2.catalog) return DV2.catalog;
+        const res = await fetch(workerUrl + '?action=catalog_get', { cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        DV2.catalog = (data && data.catalog && data.catalog.sections) ? data.catalog : { sections: [] };
+        return DV2.catalog;
+    }
+
+    function dv2Section(prefix) {
+        return (DV2.catalog.sections || []).filter(s => s.id.startsWith(prefix));
+    }
+    function dv2CompanyName(sec) {
+        const t = String(sec.title || '');
+        const i = t.lastIndexOf('—');
+        return i >= 0 ? t.slice(i + 1).trim() : t;
+    }
+    function dv2Active(items) {
+        return (items || []).filter(i => i.active !== false);
+    }
+
+    // يدوّر على عملية جارية للعميل (لسه في وقتها)، عشان ما يبدأش عملية تانية قبلها
+    async function dv2FindActiveOp() {
+        const uid = storeDb.currentUserId;
+        if (!uid) return null;
+        try {
+            const res = await fetch(workerUrl + '?userId=' + encodeURIComponent(uid), { cache: 'no-store' });
+            const data = await res.json().catch(() => ({}));
+            const ledger = Array.isArray(data.ledger) ? data.ledger : [];
+            const now = Date.now();
+            for (const it of ledger) {
+                if (!['checking', 'ready', 'awaiting_admin', 'pending'].includes(it.status)) continue;
+                const base = new Date(it.createdAt || 0).getTime();
+                if (base && now - base < DV2_TIMEOUT_SEC * 1000) return it;
+            }
+        } catch (_) {}
+        return null;
+    }
+
+    async function dv2OpenHomeAsync() {
+        const active = await dv2FindActiveOp();
+        if (active) {
+            if (active.type === 'deposit' || active.source === 'balance') {
+                dv2Close();
+                openBalanceSection();
+            } else {
+                dv2Open();
+                dv2OpenOrder(active.reqId);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    function dv2OpenHome() {
+        if (!storeDb.currentUserId || !storeDb.accounts[storeDb.currentUserId]) {
+            openAccountMenu();
+            return;
+        }
+        dv2Open();
+        Promise.all([dv2LoadCatalog(), dv2OpenHomeAsync()]).then(([cat, handled]) => {
+            if (handled) return;
+            DV2.stack = [];
+            dv2Push(dv2RenderHome);
+        }).catch(() => dv2Set('الخدمات الرقمية', '<p class="text-center text-sm text-gray-400">تعذر تحميل الخدمات، أعد المحاولة</p>'));
+    }
+
+    function dv2RenderHome() {
+        const tiles = [
+            ['شحن الرصيد', 'dv2RenderCompanies', 'topup_'],
+            ['الإنترنت الأرضي', 'dv2RenderLandlineInternet', ''],
+            ['الخط الأرضي', 'dv2RenderLandlinePhone', ''],
+            ['الاشتراكات الشهرية', 'dv2RenderMonthly', ''],
+            ['كروت الفكة', 'dv2RenderCompanies', 'scratch_'],
+            ['شحن الألعاب', 'dv2RenderPackageItems', 'games'],
+            ['شحن البرامج', 'dv2RenderPackageItems', 'programs']
+        ];
+        const html = tiles.map(([label, fn, arg]) =>
+            `<button onclick="dv2Push(() => ${fn}('${arg}', '${label}'))" class="w-full bg-gray-900 border border-gray-700 rounded-2xl p-4 text-right font-bold text-sm">${label}</button>`
+        ).join('');
+        dv2Set('الخدمات الرقمية', html);
+    }
+
+    function dv2RenderCompanies(prefix, label) {
+        const secs = dv2Section(prefix);
+        if (!secs.length) return dv2Set(label, '<p class="text-center text-sm text-gray-400">لا توجد عناصر حالياً</p>');
+        const html = secs.map(sec => {
+            const item = dv2Active(sec.items)[0];
+            const idx = DV2.catalog.sections.indexOf(sec);
+            return `<button onclick="dv2Push(() => dv2RenderSection(${idx}, '${label}'))" class="w-full bg-gray-900 border border-gray-700 rounded-2xl p-4 text-right font-bold text-sm">${dv2CompanyName(sec)}</button>`;
+        }).join('');
+        dv2Set(label, html);
+    }
+
+    function dv2RenderSection(idx, label) {
+        const sec = DV2.catalog.sections[idx];
+        if (!sec) return;
+        const items = dv2Active(sec.items);
+        if (!items.length) return dv2Set(label, '<p class="text-center text-sm text-gray-400">غير متاح حالياً</p>');
+        if (sec.flow === 'two_step') {
+            return dv2RenderNumberForm(sec, items[0], null, label);
+        }
+        if (items[0].feeKind === 'topup' && items[0].price === null) {
+            return dv2RenderNumberForm(sec, items[0], null, label, true);
+        }
+        const html = items.map(it => {
+            const iIdx = sec.items.indexOf(it);
+            return `<button onclick="dv2Push(() => dv2RenderNumberForm(DV2.catalog.sections[${idx}], DV2.catalog.sections[${idx}].items[${iIdx}], null, '${label}'))" class="w-full bg-gray-900 border border-gray-700 rounded-2xl p-4 text-right text-sm"><span class="font-bold">${it.name}</span><br><span class="text-yellow-400">${dv2Money(it.price)}</span></button>`;
+        }).join('');
+        dv2Set(label, html);
+    }
+
+    function dv2RenderLandlineInternet() {
+        const monthly = dv2Section('landline_monthly_');
+        const extra = dv2Section('landline_extra_');
+        const html =
+            `<button onclick="dv2Push(() => dv2RenderLandlineCompanies('landline_monthly_', 'الباقة الشهرية للإنترنت الأرضي'))" class="w-full bg-gray-900 border border-gray-700 rounded-2xl p-4 text-right font-bold text-sm">باقة شهرية</button>` +
+            `<button onclick="dv2Push(() => dv2RenderLandlineCompanies('landline_extra_', 'باقات إضافية للإنترنت الأرضي'))" class="w-full bg-gray-900 border border-gray-700 rounded-2xl p-4 text-right font-bold text-sm">باقات إضافية</button>`;
+        dv2Set('الإنترنت الأرضي', html);
+    }
+
+    function dv2RenderLandlineCompanies(prefix, label) {
+        dv2RenderCompanies(prefix, label);
+    }
+
+    function dv2RenderLandlinePhone() {
+        const sec = dv2Section('landline_phone')[0];
+        if (!sec) return dv2Set('الخط الأرضي', '<p class="text-center text-sm text-gray-400">غير متاح حالياً</p>');
+        dv2RenderNumberForm(sec, dv2Active(sec.items)[0], null, 'الخط الأرضي');
+    }
+
+    function dv2RenderMonthly() {
+        const html =
+            `<button onclick="dv2Push(() => dv2RenderCompanies('mobile_monthly_', 'الباقة الشهرية للموبايل'))" class="w-full bg-gray-900 border border-gray-700 rounded-2xl p-4 text-right font-bold text-sm">الباقة الشهرية للموبايل</button>` +
+            `<button onclick="dv2Push(() => dv2RenderCompanies('mobile_net_', 'باقة النت الشهرية'))" class="w-full bg-gray-900 border border-gray-700 rounded-2xl p-4 text-right font-bold text-sm">باقة النت الشهرية</button>`;
+        dv2Set('الاشتراكات الشهرية', html);
+    }
+
+    function dv2RenderPackageItems(prefix, label) {
+        const secs = DV2.catalog.sections.filter(s => s.id === prefix);
+        const sec = secs[0];
+        if (!sec) return dv2Set(label, '<p class="text-center text-sm text-gray-400">غير متاح حالياً</p>');
+        const sIdx = DV2.catalog.sections.indexOf(sec);
+        const html = dv2Active(sec.items).map(it => {
+            const iIdx = sec.items.indexOf(it);
+            return `<button onclick="dv2Push(() => dv2RenderPackages(${sIdx}, ${iIdx}, '${label}'))" class="w-full bg-gray-900 border border-gray-700 rounded-2xl p-4 text-right font-bold text-sm">${it.name}</button>`;
+        }).join('');
+        dv2Set(label, html);
+    }
+
+    function dv2RenderPackages(sIdx, iIdx, label) {
+        const sec = DV2.catalog.sections[sIdx];
+        const it = sec.items[iIdx];
+        const html = dv2Active(it.packages || []).map(p => {
+            return `<button onclick="dv2Push(() => dv2RenderNumberForm(DV2.catalog.sections[${sIdx}], DV2.catalog.sections[${sIdx}].items[${iIdx}], '${p.id}', '${label}'))" class="w-full bg-gray-900 border border-gray-700 rounded-2xl p-4 text-right text-sm"><span class="font-bold">${p.name}</span><br><span class="text-yellow-400">${dv2Money(p.price)}</span></button>`;
+        }).join('');
+        dv2Set(it.name, html);
+    }
+
+    function dv2RenderNumberForm(sec, item, packageId, label, isTopup) {
+        const pkg = packageId ? (item.packages || []).find(p => p.id === packageId) : null;
+        const needsAmount = !!isTopup && !pkg;
+        const title = pkg ? item.name + ' — ' + pkg.name : item.name;
+        const amountField = needsAmount
+            ? `<div><label class="block text-xs font-bold mb-1">المبلغ (جنيه):</label><input id="dv2-amount" type="number" min="1" class="w-full bg-black border border-gray-700 p-3.5 rounded-xl text-sm outline-none"></div>`
+            : '';
+        const html = `
+            <div><label class="block text-xs font-bold mb-1">الرقم:</label>
+            <input id="dv2-number" type="tel" inputmode="numeric" class="w-full bg-black border border-gray-700 p-3.5 rounded-xl text-sm outline-none" dir="ltr"></div>
+            ${amountField}
+            <p id="dv2-msg" class="text-xs font-bold text-center min-h-[18px] text-red-400"></p>
+            <button onclick="dv2Submit(${DV2.catalog.sections.indexOf(sec)}, '${item.id}', ${pkg ? "'" + pkg.id + "'" : 'null'}, '${label}')" class="w-full gold-bg text-black font-extrabold py-3.5 rounded-2xl text-sm">تأكيد الطلب</button>`;
+        dv2Set(title, html);
+    }
+
+    async function dv2Submit(secIdx, itemId, packageId, label) {
+        const msgEl = document.getElementById('dv2-msg');
+        const number = document.getElementById('dv2-number').value.trim();
+        const amountEl = document.getElementById('dv2-amount');
+        const sec = DV2.catalog.sections[secIdx];
+        if (!/^\d{8,15}$/.test(number)) { msgEl.innerText = 'اكتب الرقم بشكل صحيح'; return; }
+        const body = {
+            action: 'order_create',
+            userId: storeDb.currentUserId,
+            section: sec.id,
+            itemId: itemId,
+            packageId: packageId || '',
+            number: number
+        };
+        if (amountEl) {
+            const amt = parseFloat(amountEl.value);
+            if (!(amt > 0)) { msgEl.innerText = 'اكتب المبلغ'; return; }
+            body.amount = amt;
+        }
+        msgEl.innerText = 'جاري الإرسال...';
+        try {
+            const res = await fetch(workerUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            const data = await res.json().catch(() => ({}));
+            if (!data.ok) {
+                if (data.code === 'ACTIVE_OP' && data.active) {
+                    dv2OpenOrder(data.active.reqId);
+                    return;
+                }
+                msgEl.innerText = data.error || 'تعذر إرسال الطلب';
+                return;
+            }
+            dv2OpenOrder(data.reqId);
+        } catch (_) {
+            msgEl.innerText = 'تعذر الاتصال، أعد المحاولة';
+        }
+    }
+
+    function dv2OpenOrder(reqId) {
+        DV2.reqId = reqId;
+        DV2.stack = [];
+        dv2Push(() => dv2RenderOrder());
+        dv2StartPolling();
+    }
+
+    function dv2StopTimers() {
+        if (DV2.poll) { clearInterval(DV2.poll); DV2.poll = null; }
+        if (DV2.tick) { clearInterval(DV2.tick); DV2.tick = null; }
+    }
+
+    function dv2StartPolling() {
+        dv2StopTimers();
+        DV2.poll = setInterval(dv2PollOrder, 5000);
+        DV2.tick = setInterval(dv2UpdateClock, 1000);
+        dv2PollOrder();
+        dv2UpdateClock();
+    }
+
+    async function dv2PollOrder() {
+        if (!DV2.reqId) return;
+        try {
+            const res = await fetch(workerUrl + '?action=order_status&reqId=' + encodeURIComponent(DV2.reqId), { cache: 'no-store' });
+            const data = await res.json().catch(() => ({}));
+            if (data && data.order) {
+                DV2.orderState = data.order;
+                dv2RenderOrder();
+            }
+        } catch (_) {}
+    }
+
+    function dv2UpdateClock() {
+        const el = document.getElementById('dv2-clock');
+        if (!el || !DV2.orderState) return;
+        const base = DV2.orderState.status === 'ready' && DV2.orderState.readyAt
+            ? new Date(DV2.orderState.readyAt).getTime()
+            : new Date(DV2.orderState.createdAt).getTime();
+        const elapsed = Math.floor((Date.now() - base) / 1000);
+        const clamped = Math.max(0, Math.min(elapsed, DV2_TIMEOUT_SEC));
+        const m = String(Math.floor(clamped / 60)).padStart(2, '0');
+        const s = String(clamped % 60).padStart(2, '0');
+        el.innerText = m + ':' + s;
+        if (elapsed >= DV2_TIMEOUT_SEC && ['checking', 'ready'].includes(DV2.orderState.status)) {
+            dv2RenderOrder();
+        }
+    }
+
+    function dv2RenderOrder() {
+        const o = DV2.orderState;
+        if (!o) return dv2Set('جاري التأكيد', '<p class="text-center text-sm text-gray-400">جاري التأكيد</p>');
+        const st = o.status;
+        const timeoutOver = ['checking', 'ready'].includes(st) && (Date.now() - new Date(st === 'ready' && o.readyAt ? o.readyAt : o.createdAt).getTime()) >= DV2_TIMEOUT_SEC * 1000;
+        const clock = `<p class="text-center text-xs text-gray-400">الوقت: <span id="dv2-clock" class="font-bold text-yellow-400">00:00</span></p>`;
+
+        if (st === 'confirmed') {
+            dv2StopTimers();
+            return dv2Set('تم الشحن', `
+                <p class="text-center text-sm text-green-400 font-bold">تم الشحن بنجاح</p>
+                <button onclick="dv2Finish()" class="w-full gold-bg text-black font-extrabold py-3.5 rounded-2xl text-sm">تم</button>`);
+        }
+        if (st === 'rejected') {
+            dv2StopTimers();
+            return dv2Set('مرفوض', `
+                <p class="text-center text-sm text-red-400 font-bold">أعد المحاولة في وقت لاحق</p>
+                <button onclick="dv2Finish()" class="w-full gold-bg text-black font-extrabold py-3.5 rounded-2xl text-sm">تم</button>`);
+        }
+        if (st === 'expired' || timeoutOver) {
+            dv2StopTimers();
+            return dv2Set('انتهت المهلة', `
+                <p class="text-center text-sm text-red-400 font-bold">انتهت المهلة، أعد المحاولة</p>
+                <button onclick="dv2Finish()" class="w-full gold-bg text-black font-extrabold py-3.5 rounded-2xl text-sm">تم</button>`);
+        }
+        if (st === 'ready') {
+            return dv2Set('المبلغ جاهز', `
+                ${clock}
+                <p class="text-center text-sm font-bold">الإجمالي: <span class="gold-text">${dv2Money(o.total)}</span></p>
+                <p id="dv2-msg" class="text-xs font-bold text-center min-h-[18px] text-red-400"></p>
+                <button onclick="dv2Pay()" class="w-full gold-bg text-black font-extrabold py-3.5 rounded-2xl text-sm">ادفع</button>`);
+        }
+        if (st === 'awaiting_admin') {
+            return dv2Set('بانتظار التأكيد', `${clock}<p class="text-center text-sm font-bold">بانتظار التأكيد</p>`);
+        }
+        return dv2Set('جاري التأكيد', `${clock}<p class="text-center text-sm font-bold">جاري التأكيد</p>`);
+    }
+
+    async function dv2Pay() {
+        const msgEl = document.getElementById('dv2-msg');
+        try {
+            const res = await fetch(workerUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'order_pay', reqId: DV2.reqId, userId: storeDb.currentUserId }) });
+            const data = await res.json().catch(() => ({}));
+            if (!data.ok) {
+                if (data.code === 'INSUFFICIENT') {
+                    msgEl.innerText = 'اشحن الرصيد أولاً';
+                } else {
+                    msgEl.innerText = data.error || 'تعذر الدفع، أعد المحاولة';
+                }
+                return;
+            }
+            DV2.orderState = data.order;
+            dv2RenderOrder();
+        } catch (_) {
+            msgEl.innerText = 'تعذر الاتصال، أعد المحاولة';
+        }
+    }
+
+    function dv2Finish() {
+        dv2StopTimers();
+        DV2.reqId = null;
+        DV2.orderState = null;
+        dv2Close();
+        Promise.resolve(refreshBalanceView(true)).finally(() => showHomeView());
+    }
+
+</script>
+
+<div id="dv2" class="hidden" style="position:fixed;inset:0;z-index:70;background:#0A0A0A;overflow:auto;padding:16px;direction:rtl;">
+    <div class="flex items-center justify-between mb-4">
+        <button id="dv2-back" onclick="dv2Back()" class="text-yellow-400 font-bold text-sm">رجوع</button>
+        <h2 id="dv2-title" class="gold-text font-bold text-base"></h2>
+        <span class="w-10"></span>
+    </div>
+    <div id="dv2-body" class="space-y-3"></div>
+</div>
+
+</body>
+</html>
