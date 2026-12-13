@@ -1,0 +1,3302 @@
+/**
+ * Sh7na Max - Cloudflare Worker (D1 + KV)
+ * D1 binding:  DB          (قاعدة sh7na-db)  → الحسابات والطلبات والسجل
+ * KV binding:  SH7NA_KV    → الإعدادات والمحافظ والربط ونبض الموقع
+ * Secret:      ADMIN_KEY   (Settings → Variables and Secrets → Secret)
+ */
+
+const DEFAULT_UI_CONFIG = {
+  supportWhatsApp: "201016951659",
+  supportPhone: "01016951659",
+  rates: {
+    cashbackRate: 0.0025,
+    depositFeeRate: 0.02,
+    carrierTopupFeeRate: 0.15,
+    orderShippingFeeRate: 0.01,
+    minDepositAmount: 5,
+    maxDepositAmount: 10000
+  },
+  servicesStatus: {
+    adsEnabled: false
+  },
+  packages: {
+    flex: [
+      { id: "fx1", name: "كارت فكة 10 (محدد مسبقاً)", price: 10 },
+      { id: "fx2", name: "كارت فكة 20 (محدد مسبقاً)", price: 20 },
+      { id: "fx3", name: "كارت فكة 30 (محدد مسبقاً)", price: 30 },
+      { id: "fx4", name: "باقة إضافية 50 (محدد مسبقاً)", price: 50 }
+    ],
+    games: [
+      { id: "g1", name: "لعبة 1 — باقة محددة (مؤقت)", price: 150 },
+      { id: "g2", name: "لعبة 2 — باقة محددة (مؤقت)", price: 100 },
+      { id: "g3", name: "لعبة 3 — باقة محددة (مؤقت)", price: 120 },
+      { id: "g4", name: "لعبة 4 — باقة محددة (مؤقت)", price: 90 },
+      { id: "g5", name: "لعبة 5 — باقة محددة (مؤقت)", price: 140 },
+      { id: "g6", name: "لعبة 6 — باقة محددة (مؤقت)", price: 110 }
+    ],
+    programs: [
+      { id: "p1", name: "برنامج 1 — باقة محددة (مؤقت)", price: 80 },
+      { id: "p2", name: "برنامج 2 — باقة محددة (مؤقت)", price: 120 },
+      { id: "p3", name: "برنامج 3 — باقة محددة (مؤقت)", price: 95 },
+      { id: "p4", name: "برنامج 4 — باقة محددة (مؤقت)", price: 75 },
+      { id: "p5", name: "برنامج 5 — باقة محددة (مؤقت)", price: 110 },
+      { id: "p6", name: "برنامج 6 — باقة محددة (مؤقت)", price: 85 }
+    ]
+  }
+};
+
+const DEFAULT_WALLETS = {
+  vf_cash: "01016594873",
+  instapay: "01016951659",
+  or_cash: "",
+  et_cash: "",
+  we_pay: ""
+};
+
+// الكتالوج: الأسماء والأسعار بتتحكم فيها من التطبيق. price = null يعني الأدمن بيحدد المبلغ
+const DEFAULT_CATALOG = {
+  "sections": [
+    {
+      "id": "landline_monthly_vf",
+      "title": "الإنترنت الأرضي — باقة شهرية — فودافون",
+      "flow": "two_step",
+      "items": [
+        {
+          "id": "landline_monthly_vf",
+          "name": "باقة شهرية إنترنت أرضي فودافون (مؤقت)",
+          "price": null,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "landline_monthly_or",
+      "title": "الإنترنت الأرضي — باقة شهرية — أورانج",
+      "flow": "two_step",
+      "items": [
+        {
+          "id": "landline_monthly_or",
+          "name": "باقة شهرية إنترنت أرضي أورانج (مؤقت)",
+          "price": null,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "landline_monthly_et",
+      "title": "الإنترنت الأرضي — باقة شهرية — اتصالات",
+      "flow": "two_step",
+      "items": [
+        {
+          "id": "landline_monthly_et",
+          "name": "باقة شهرية إنترنت أرضي اتصالات (مؤقت)",
+          "price": null,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "landline_monthly_we",
+      "title": "الإنترنت الأرضي — باقة شهرية — WE",
+      "flow": "two_step",
+      "items": [
+        {
+          "id": "landline_monthly_we",
+          "name": "باقة شهرية إنترنت أرضي WE (مؤقت)",
+          "price": null,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "landline_extra_vf",
+      "title": "الإنترنت الأرضي — باقات إضافية — فودافون",
+      "flow": "one_step",
+      "items": [
+        {
+          "id": "landline_extra_vf_1",
+          "name": "باقة إضافية فودافون 1 (مؤقت)",
+          "price": 60,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_vf_2",
+          "name": "باقة إضافية فودافون 2 (مؤقت)",
+          "price": 70,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_vf_3",
+          "name": "باقة إضافية فودافون 3 (مؤقت)",
+          "price": 80,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_vf_4",
+          "name": "باقة إضافية فودافون 4 (مؤقت)",
+          "price": 90,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_vf_5",
+          "name": "باقة إضافية فودافون 5 (مؤقت)",
+          "price": 100,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_vf_6",
+          "name": "باقة إضافية فودافون 6 (مؤقت)",
+          "price": 110,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_vf_7",
+          "name": "باقة إضافية فودافون 7 (مؤقت)",
+          "price": 120,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_vf_8",
+          "name": "باقة إضافية فودافون 8 (مؤقت)",
+          "price": 130,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_vf_9",
+          "name": "باقة إضافية فودافون 9 (مؤقت)",
+          "price": 140,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_vf_10",
+          "name": "باقة إضافية فودافون 10 (مؤقت)",
+          "price": 150,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_vf_11",
+          "name": "باقة إضافية فودافون 11 (مؤقت)",
+          "price": 160,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_vf_12",
+          "name": "باقة إضافية فودافون 12 (مؤقت)",
+          "price": 170,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_vf_13",
+          "name": "باقة إضافية فودافون 13 (مؤقت)",
+          "price": 180,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_vf_14",
+          "name": "باقة إضافية فودافون 14 (مؤقت)",
+          "price": 190,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_vf_15",
+          "name": "باقة إضافية فودافون 15 (مؤقت)",
+          "price": 200,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "landline_extra_or",
+      "title": "الإنترنت الأرضي — باقات إضافية — أورانج",
+      "flow": "one_step",
+      "items": [
+        {
+          "id": "landline_extra_or_1",
+          "name": "باقة إضافية أورانج 1 (مؤقت)",
+          "price": 60,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_or_2",
+          "name": "باقة إضافية أورانج 2 (مؤقت)",
+          "price": 70,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_or_3",
+          "name": "باقة إضافية أورانج 3 (مؤقت)",
+          "price": 80,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_or_4",
+          "name": "باقة إضافية أورانج 4 (مؤقت)",
+          "price": 90,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_or_5",
+          "name": "باقة إضافية أورانج 5 (مؤقت)",
+          "price": 100,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_or_6",
+          "name": "باقة إضافية أورانج 6 (مؤقت)",
+          "price": 110,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_or_7",
+          "name": "باقة إضافية أورانج 7 (مؤقت)",
+          "price": 120,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_or_8",
+          "name": "باقة إضافية أورانج 8 (مؤقت)",
+          "price": 130,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_or_9",
+          "name": "باقة إضافية أورانج 9 (مؤقت)",
+          "price": 140,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_or_10",
+          "name": "باقة إضافية أورانج 10 (مؤقت)",
+          "price": 150,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_or_11",
+          "name": "باقة إضافية أورانج 11 (مؤقت)",
+          "price": 160,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_or_12",
+          "name": "باقة إضافية أورانج 12 (مؤقت)",
+          "price": 170,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_or_13",
+          "name": "باقة إضافية أورانج 13 (مؤقت)",
+          "price": 180,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_or_14",
+          "name": "باقة إضافية أورانج 14 (مؤقت)",
+          "price": 190,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_or_15",
+          "name": "باقة إضافية أورانج 15 (مؤقت)",
+          "price": 200,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "landline_extra_et",
+      "title": "الإنترنت الأرضي — باقات إضافية — اتصالات",
+      "flow": "one_step",
+      "items": [
+        {
+          "id": "landline_extra_et_1",
+          "name": "باقة إضافية اتصالات 1 (مؤقت)",
+          "price": 60,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_et_2",
+          "name": "باقة إضافية اتصالات 2 (مؤقت)",
+          "price": 70,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_et_3",
+          "name": "باقة إضافية اتصالات 3 (مؤقت)",
+          "price": 80,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_et_4",
+          "name": "باقة إضافية اتصالات 4 (مؤقت)",
+          "price": 90,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_et_5",
+          "name": "باقة إضافية اتصالات 5 (مؤقت)",
+          "price": 100,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_et_6",
+          "name": "باقة إضافية اتصالات 6 (مؤقت)",
+          "price": 110,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_et_7",
+          "name": "باقة إضافية اتصالات 7 (مؤقت)",
+          "price": 120,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_et_8",
+          "name": "باقة إضافية اتصالات 8 (مؤقت)",
+          "price": 130,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_et_9",
+          "name": "باقة إضافية اتصالات 9 (مؤقت)",
+          "price": 140,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_et_10",
+          "name": "باقة إضافية اتصالات 10 (مؤقت)",
+          "price": 150,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_et_11",
+          "name": "باقة إضافية اتصالات 11 (مؤقت)",
+          "price": 160,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_et_12",
+          "name": "باقة إضافية اتصالات 12 (مؤقت)",
+          "price": 170,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_et_13",
+          "name": "باقة إضافية اتصالات 13 (مؤقت)",
+          "price": 180,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_et_14",
+          "name": "باقة إضافية اتصالات 14 (مؤقت)",
+          "price": 190,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_et_15",
+          "name": "باقة إضافية اتصالات 15 (مؤقت)",
+          "price": 200,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "landline_extra_we",
+      "title": "الإنترنت الأرضي — باقات إضافية — WE",
+      "flow": "one_step",
+      "items": [
+        {
+          "id": "landline_extra_we_1",
+          "name": "باقة إضافية WE 1 (مؤقت)",
+          "price": 60,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_we_2",
+          "name": "باقة إضافية WE 2 (مؤقت)",
+          "price": 70,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_we_3",
+          "name": "باقة إضافية WE 3 (مؤقت)",
+          "price": 80,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_we_4",
+          "name": "باقة إضافية WE 4 (مؤقت)",
+          "price": 90,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_we_5",
+          "name": "باقة إضافية WE 5 (مؤقت)",
+          "price": 100,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_we_6",
+          "name": "باقة إضافية WE 6 (مؤقت)",
+          "price": 110,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_we_7",
+          "name": "باقة إضافية WE 7 (مؤقت)",
+          "price": 120,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_we_8",
+          "name": "باقة إضافية WE 8 (مؤقت)",
+          "price": 130,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_we_9",
+          "name": "باقة إضافية WE 9 (مؤقت)",
+          "price": 140,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_we_10",
+          "name": "باقة إضافية WE 10 (مؤقت)",
+          "price": 150,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_we_11",
+          "name": "باقة إضافية WE 11 (مؤقت)",
+          "price": 160,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_we_12",
+          "name": "باقة إضافية WE 12 (مؤقت)",
+          "price": 170,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_we_13",
+          "name": "باقة إضافية WE 13 (مؤقت)",
+          "price": 180,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_we_14",
+          "name": "باقة إضافية WE 14 (مؤقت)",
+          "price": 190,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "landline_extra_we_15",
+          "name": "باقة إضافية WE 15 (مؤقت)",
+          "price": 200,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "landline_phone",
+      "title": "الخط الأرضي",
+      "flow": "two_step",
+      "items": [
+        {
+          "id": "landline_phone",
+          "name": "الخط الأرضي (مؤقت)",
+          "price": null,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "topup_vf",
+      "title": "شحن الرصيد — فودافون",
+      "flow": "one_step",
+      "items": [
+        {
+          "id": "topup_vf",
+          "name": "شحن رصيد فودافون (مؤقت)",
+          "price": null,
+          "feeKind": "topup",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "topup_or",
+      "title": "شحن الرصيد — أورانج",
+      "flow": "one_step",
+      "items": [
+        {
+          "id": "topup_or",
+          "name": "شحن رصيد أورانج (مؤقت)",
+          "price": null,
+          "feeKind": "topup",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "topup_et",
+      "title": "شحن الرصيد — اتصالات",
+      "flow": "one_step",
+      "items": [
+        {
+          "id": "topup_et",
+          "name": "شحن رصيد اتصالات (مؤقت)",
+          "price": null,
+          "feeKind": "topup",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "topup_we",
+      "title": "شحن الرصيد — WE",
+      "flow": "one_step",
+      "items": [
+        {
+          "id": "topup_we",
+          "name": "شحن رصيد WE (مؤقت)",
+          "price": null,
+          "feeKind": "topup",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "mobile_monthly_vf",
+      "title": "الباقة الشهرية للموبايل — فودافون",
+      "flow": "two_step",
+      "items": [
+        {
+          "id": "mobile_monthly_vf",
+          "name": "الباقة الشهرية للموبايل فودافون (مؤقت)",
+          "price": null,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "mobile_monthly_or",
+      "title": "الباقة الشهرية للموبايل — أورانج",
+      "flow": "two_step",
+      "items": [
+        {
+          "id": "mobile_monthly_or",
+          "name": "الباقة الشهرية للموبايل أورانج (مؤقت)",
+          "price": null,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "mobile_monthly_et",
+      "title": "الباقة الشهرية للموبايل — اتصالات",
+      "flow": "two_step",
+      "items": [
+        {
+          "id": "mobile_monthly_et",
+          "name": "الباقة الشهرية للموبايل اتصالات (مؤقت)",
+          "price": null,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "mobile_monthly_we",
+      "title": "الباقة الشهرية للموبايل — WE",
+      "flow": "two_step",
+      "items": [
+        {
+          "id": "mobile_monthly_we",
+          "name": "الباقة الشهرية للموبايل WE (مؤقت)",
+          "price": null,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "mobile_net_vf",
+      "title": "باقة النت الشهرية — فودافون",
+      "flow": "two_step",
+      "items": [
+        {
+          "id": "mobile_net_vf",
+          "name": "باقة النت الشهرية فودافون (مؤقت)",
+          "price": null,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "mobile_net_or",
+      "title": "باقة النت الشهرية — أورانج",
+      "flow": "two_step",
+      "items": [
+        {
+          "id": "mobile_net_or",
+          "name": "باقة النت الشهرية أورانج (مؤقت)",
+          "price": null,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "mobile_net_et",
+      "title": "باقة النت الشهرية — اتصالات",
+      "flow": "two_step",
+      "items": [
+        {
+          "id": "mobile_net_et",
+          "name": "باقة النت الشهرية اتصالات (مؤقت)",
+          "price": null,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "mobile_net_we",
+      "title": "باقة النت الشهرية — WE",
+      "flow": "two_step",
+      "items": [
+        {
+          "id": "mobile_net_we",
+          "name": "باقة النت الشهرية WE (مؤقت)",
+          "price": null,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "scratch_vf",
+      "title": "كروت الفكة — فودافون",
+      "flow": "one_step",
+      "items": [
+        {
+          "id": "scratch_vf_1",
+          "name": "كارت فكة فودافون 1 (مؤقت)",
+          "price": 15,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_vf_2",
+          "name": "كارت فكة فودافون 2 (مؤقت)",
+          "price": 20,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_vf_3",
+          "name": "كارت فكة فودافون 3 (مؤقت)",
+          "price": 25,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_vf_4",
+          "name": "كارت فكة فودافون 4 (مؤقت)",
+          "price": 30,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_vf_5",
+          "name": "كارت فكة فودافون 5 (مؤقت)",
+          "price": 35,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_vf_6",
+          "name": "كارت فكة فودافون 6 (مؤقت)",
+          "price": 40,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_vf_7",
+          "name": "كارت فكة فودافون 7 (مؤقت)",
+          "price": 45,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_vf_8",
+          "name": "كارت فكة فودافون 8 (مؤقت)",
+          "price": 50,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_vf_9",
+          "name": "كارت فكة فودافون 9 (مؤقت)",
+          "price": 55,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_vf_10",
+          "name": "كارت فكة فودافون 10 (مؤقت)",
+          "price": 60,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_vf_11",
+          "name": "كارت فكة فودافون 11 (مؤقت)",
+          "price": 65,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_vf_12",
+          "name": "كارت فكة فودافون 12 (مؤقت)",
+          "price": 70,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_vf_13",
+          "name": "كارت فكة فودافون 13 (مؤقت)",
+          "price": 75,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_vf_14",
+          "name": "كارت فكة فودافون 14 (مؤقت)",
+          "price": 80,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_vf_15",
+          "name": "كارت فكة فودافون 15 (مؤقت)",
+          "price": 85,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "scratch_or",
+      "title": "كروت الفكة — أورانج",
+      "flow": "one_step",
+      "items": [
+        {
+          "id": "scratch_or_1",
+          "name": "كارت فكة أورانج 1 (مؤقت)",
+          "price": 15,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_or_2",
+          "name": "كارت فكة أورانج 2 (مؤقت)",
+          "price": 20,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_or_3",
+          "name": "كارت فكة أورانج 3 (مؤقت)",
+          "price": 25,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_or_4",
+          "name": "كارت فكة أورانج 4 (مؤقت)",
+          "price": 30,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_or_5",
+          "name": "كارت فكة أورانج 5 (مؤقت)",
+          "price": 35,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_or_6",
+          "name": "كارت فكة أورانج 6 (مؤقت)",
+          "price": 40,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_or_7",
+          "name": "كارت فكة أورانج 7 (مؤقت)",
+          "price": 45,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_or_8",
+          "name": "كارت فكة أورانج 8 (مؤقت)",
+          "price": 50,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_or_9",
+          "name": "كارت فكة أورانج 9 (مؤقت)",
+          "price": 55,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_or_10",
+          "name": "كارت فكة أورانج 10 (مؤقت)",
+          "price": 60,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_or_11",
+          "name": "كارت فكة أورانج 11 (مؤقت)",
+          "price": 65,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_or_12",
+          "name": "كارت فكة أورانج 12 (مؤقت)",
+          "price": 70,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_or_13",
+          "name": "كارت فكة أورانج 13 (مؤقت)",
+          "price": 75,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_or_14",
+          "name": "كارت فكة أورانج 14 (مؤقت)",
+          "price": 80,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_or_15",
+          "name": "كارت فكة أورانج 15 (مؤقت)",
+          "price": 85,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "scratch_et",
+      "title": "كروت الفكة — اتصالات",
+      "flow": "one_step",
+      "items": [
+        {
+          "id": "scratch_et_1",
+          "name": "كارت فكة اتصالات 1 (مؤقت)",
+          "price": 15,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_et_2",
+          "name": "كارت فكة اتصالات 2 (مؤقت)",
+          "price": 20,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_et_3",
+          "name": "كارت فكة اتصالات 3 (مؤقت)",
+          "price": 25,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_et_4",
+          "name": "كارت فكة اتصالات 4 (مؤقت)",
+          "price": 30,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_et_5",
+          "name": "كارت فكة اتصالات 5 (مؤقت)",
+          "price": 35,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_et_6",
+          "name": "كارت فكة اتصالات 6 (مؤقت)",
+          "price": 40,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_et_7",
+          "name": "كارت فكة اتصالات 7 (مؤقت)",
+          "price": 45,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_et_8",
+          "name": "كارت فكة اتصالات 8 (مؤقت)",
+          "price": 50,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_et_9",
+          "name": "كارت فكة اتصالات 9 (مؤقت)",
+          "price": 55,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_et_10",
+          "name": "كارت فكة اتصالات 10 (مؤقت)",
+          "price": 60,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_et_11",
+          "name": "كارت فكة اتصالات 11 (مؤقت)",
+          "price": 65,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_et_12",
+          "name": "كارت فكة اتصالات 12 (مؤقت)",
+          "price": 70,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_et_13",
+          "name": "كارت فكة اتصالات 13 (مؤقت)",
+          "price": 75,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_et_14",
+          "name": "كارت فكة اتصالات 14 (مؤقت)",
+          "price": 80,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_et_15",
+          "name": "كارت فكة اتصالات 15 (مؤقت)",
+          "price": 85,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "scratch_we",
+      "title": "كروت الفكة — WE",
+      "flow": "one_step",
+      "items": [
+        {
+          "id": "scratch_we_1",
+          "name": "كارت فكة WE 1 (مؤقت)",
+          "price": 15,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_we_2",
+          "name": "كارت فكة WE 2 (مؤقت)",
+          "price": 20,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_we_3",
+          "name": "كارت فكة WE 3 (مؤقت)",
+          "price": 25,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_we_4",
+          "name": "كارت فكة WE 4 (مؤقت)",
+          "price": 30,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_we_5",
+          "name": "كارت فكة WE 5 (مؤقت)",
+          "price": 35,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_we_6",
+          "name": "كارت فكة WE 6 (مؤقت)",
+          "price": 40,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_we_7",
+          "name": "كارت فكة WE 7 (مؤقت)",
+          "price": 45,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_we_8",
+          "name": "كارت فكة WE 8 (مؤقت)",
+          "price": 50,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_we_9",
+          "name": "كارت فكة WE 9 (مؤقت)",
+          "price": 55,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_we_10",
+          "name": "كارت فكة WE 10 (مؤقت)",
+          "price": 60,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_we_11",
+          "name": "كارت فكة WE 11 (مؤقت)",
+          "price": 65,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_we_12",
+          "name": "كارت فكة WE 12 (مؤقت)",
+          "price": 70,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_we_13",
+          "name": "كارت فكة WE 13 (مؤقت)",
+          "price": 75,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_we_14",
+          "name": "كارت فكة WE 14 (مؤقت)",
+          "price": 80,
+          "feeKind": "product",
+          "active": true
+        },
+        {
+          "id": "scratch_we_15",
+          "name": "كارت فكة WE 15 (مؤقت)",
+          "price": 85,
+          "feeKind": "product",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "games",
+      "title": "شحن الألعاب",
+      "flow": "one_step",
+      "items": [
+        {
+          "id": "game_1",
+          "name": "لعبة 1 (مؤقت)",
+          "feeKind": "product",
+          "active": true,
+          "packages": [
+            {
+              "id": "game_1_p1",
+              "name": "باقة 1 (مؤقت)",
+              "price": 30
+            },
+            {
+              "id": "game_1_p2",
+              "name": "باقة 2 (مؤقت)",
+              "price": 40
+            },
+            {
+              "id": "game_1_p3",
+              "name": "باقة 3 (مؤقت)",
+              "price": 50
+            },
+            {
+              "id": "game_1_p4",
+              "name": "باقة 4 (مؤقت)",
+              "price": 60
+            },
+            {
+              "id": "game_1_p5",
+              "name": "باقة 5 (مؤقت)",
+              "price": 70
+            },
+            {
+              "id": "game_1_p6",
+              "name": "باقة 6 (مؤقت)",
+              "price": 80
+            },
+            {
+              "id": "game_1_p7",
+              "name": "باقة 7 (مؤقت)",
+              "price": 90
+            },
+            {
+              "id": "game_1_p8",
+              "name": "باقة 8 (مؤقت)",
+              "price": 100
+            },
+            {
+              "id": "game_1_p9",
+              "name": "باقة 9 (مؤقت)",
+              "price": 110
+            },
+            {
+              "id": "game_1_p10",
+              "name": "باقة 10 (مؤقت)",
+              "price": 120
+            },
+            {
+              "id": "game_1_p11",
+              "name": "باقة 11 (مؤقت)",
+              "price": 130
+            },
+            {
+              "id": "game_1_p12",
+              "name": "باقة 12 (مؤقت)",
+              "price": 140
+            },
+            {
+              "id": "game_1_p13",
+              "name": "باقة 13 (مؤقت)",
+              "price": 150
+            },
+            {
+              "id": "game_1_p14",
+              "name": "باقة 14 (مؤقت)",
+              "price": 160
+            },
+            {
+              "id": "game_1_p15",
+              "name": "باقة 15 (مؤقت)",
+              "price": 170
+            }
+          ]
+        },
+        {
+          "id": "game_2",
+          "name": "لعبة 2 (مؤقت)",
+          "feeKind": "product",
+          "active": true,
+          "packages": [
+            {
+              "id": "game_2_p1",
+              "name": "باقة 1 (مؤقت)",
+              "price": 30
+            },
+            {
+              "id": "game_2_p2",
+              "name": "باقة 2 (مؤقت)",
+              "price": 40
+            },
+            {
+              "id": "game_2_p3",
+              "name": "باقة 3 (مؤقت)",
+              "price": 50
+            },
+            {
+              "id": "game_2_p4",
+              "name": "باقة 4 (مؤقت)",
+              "price": 60
+            },
+            {
+              "id": "game_2_p5",
+              "name": "باقة 5 (مؤقت)",
+              "price": 70
+            },
+            {
+              "id": "game_2_p6",
+              "name": "باقة 6 (مؤقت)",
+              "price": 80
+            },
+            {
+              "id": "game_2_p7",
+              "name": "باقة 7 (مؤقت)",
+              "price": 90
+            },
+            {
+              "id": "game_2_p8",
+              "name": "باقة 8 (مؤقت)",
+              "price": 100
+            },
+            {
+              "id": "game_2_p9",
+              "name": "باقة 9 (مؤقت)",
+              "price": 110
+            },
+            {
+              "id": "game_2_p10",
+              "name": "باقة 10 (مؤقت)",
+              "price": 120
+            },
+            {
+              "id": "game_2_p11",
+              "name": "باقة 11 (مؤقت)",
+              "price": 130
+            },
+            {
+              "id": "game_2_p12",
+              "name": "باقة 12 (مؤقت)",
+              "price": 140
+            },
+            {
+              "id": "game_2_p13",
+              "name": "باقة 13 (مؤقت)",
+              "price": 150
+            },
+            {
+              "id": "game_2_p14",
+              "name": "باقة 14 (مؤقت)",
+              "price": 160
+            },
+            {
+              "id": "game_2_p15",
+              "name": "باقة 15 (مؤقت)",
+              "price": 170
+            }
+          ]
+        },
+        {
+          "id": "game_3",
+          "name": "لعبة 3 (مؤقت)",
+          "feeKind": "product",
+          "active": true,
+          "packages": [
+            {
+              "id": "game_3_p1",
+              "name": "باقة 1 (مؤقت)",
+              "price": 30
+            },
+            {
+              "id": "game_3_p2",
+              "name": "باقة 2 (مؤقت)",
+              "price": 40
+            },
+            {
+              "id": "game_3_p3",
+              "name": "باقة 3 (مؤقت)",
+              "price": 50
+            },
+            {
+              "id": "game_3_p4",
+              "name": "باقة 4 (مؤقت)",
+              "price": 60
+            },
+            {
+              "id": "game_3_p5",
+              "name": "باقة 5 (مؤقت)",
+              "price": 70
+            },
+            {
+              "id": "game_3_p6",
+              "name": "باقة 6 (مؤقت)",
+              "price": 80
+            },
+            {
+              "id": "game_3_p7",
+              "name": "باقة 7 (مؤقت)",
+              "price": 90
+            },
+            {
+              "id": "game_3_p8",
+              "name": "باقة 8 (مؤقت)",
+              "price": 100
+            },
+            {
+              "id": "game_3_p9",
+              "name": "باقة 9 (مؤقت)",
+              "price": 110
+            },
+            {
+              "id": "game_3_p10",
+              "name": "باقة 10 (مؤقت)",
+              "price": 120
+            },
+            {
+              "id": "game_3_p11",
+              "name": "باقة 11 (مؤقت)",
+              "price": 130
+            },
+            {
+              "id": "game_3_p12",
+              "name": "باقة 12 (مؤقت)",
+              "price": 140
+            },
+            {
+              "id": "game_3_p13",
+              "name": "باقة 13 (مؤقت)",
+              "price": 150
+            },
+            {
+              "id": "game_3_p14",
+              "name": "باقة 14 (مؤقت)",
+              "price": 160
+            },
+            {
+              "id": "game_3_p15",
+              "name": "باقة 15 (مؤقت)",
+              "price": 170
+            }
+          ]
+        },
+        {
+          "id": "game_4",
+          "name": "لعبة 4 (مؤقت)",
+          "feeKind": "product",
+          "active": true,
+          "packages": [
+            {
+              "id": "game_4_p1",
+              "name": "باقة 1 (مؤقت)",
+              "price": 30
+            },
+            {
+              "id": "game_4_p2",
+              "name": "باقة 2 (مؤقت)",
+              "price": 40
+            },
+            {
+              "id": "game_4_p3",
+              "name": "باقة 3 (مؤقت)",
+              "price": 50
+            },
+            {
+              "id": "game_4_p4",
+              "name": "باقة 4 (مؤقت)",
+              "price": 60
+            },
+            {
+              "id": "game_4_p5",
+              "name": "باقة 5 (مؤقت)",
+              "price": 70
+            },
+            {
+              "id": "game_4_p6",
+              "name": "باقة 6 (مؤقت)",
+              "price": 80
+            },
+            {
+              "id": "game_4_p7",
+              "name": "باقة 7 (مؤقت)",
+              "price": 90
+            },
+            {
+              "id": "game_4_p8",
+              "name": "باقة 8 (مؤقت)",
+              "price": 100
+            },
+            {
+              "id": "game_4_p9",
+              "name": "باقة 9 (مؤقت)",
+              "price": 110
+            },
+            {
+              "id": "game_4_p10",
+              "name": "باقة 10 (مؤقت)",
+              "price": 120
+            },
+            {
+              "id": "game_4_p11",
+              "name": "باقة 11 (مؤقت)",
+              "price": 130
+            },
+            {
+              "id": "game_4_p12",
+              "name": "باقة 12 (مؤقت)",
+              "price": 140
+            },
+            {
+              "id": "game_4_p13",
+              "name": "باقة 13 (مؤقت)",
+              "price": 150
+            },
+            {
+              "id": "game_4_p14",
+              "name": "باقة 14 (مؤقت)",
+              "price": 160
+            },
+            {
+              "id": "game_4_p15",
+              "name": "باقة 15 (مؤقت)",
+              "price": 170
+            }
+          ]
+        },
+        {
+          "id": "game_5",
+          "name": "لعبة 5 (مؤقت)",
+          "feeKind": "product",
+          "active": true,
+          "packages": [
+            {
+              "id": "game_5_p1",
+              "name": "باقة 1 (مؤقت)",
+              "price": 30
+            },
+            {
+              "id": "game_5_p2",
+              "name": "باقة 2 (مؤقت)",
+              "price": 40
+            },
+            {
+              "id": "game_5_p3",
+              "name": "باقة 3 (مؤقت)",
+              "price": 50
+            },
+            {
+              "id": "game_5_p4",
+              "name": "باقة 4 (مؤقت)",
+              "price": 60
+            },
+            {
+              "id": "game_5_p5",
+              "name": "باقة 5 (مؤقت)",
+              "price": 70
+            },
+            {
+              "id": "game_5_p6",
+              "name": "باقة 6 (مؤقت)",
+              "price": 80
+            },
+            {
+              "id": "game_5_p7",
+              "name": "باقة 7 (مؤقت)",
+              "price": 90
+            },
+            {
+              "id": "game_5_p8",
+              "name": "باقة 8 (مؤقت)",
+              "price": 100
+            },
+            {
+              "id": "game_5_p9",
+              "name": "باقة 9 (مؤقت)",
+              "price": 110
+            },
+            {
+              "id": "game_5_p10",
+              "name": "باقة 10 (مؤقت)",
+              "price": 120
+            },
+            {
+              "id": "game_5_p11",
+              "name": "باقة 11 (مؤقت)",
+              "price": 130
+            },
+            {
+              "id": "game_5_p12",
+              "name": "باقة 12 (مؤقت)",
+              "price": 140
+            },
+            {
+              "id": "game_5_p13",
+              "name": "باقة 13 (مؤقت)",
+              "price": 150
+            },
+            {
+              "id": "game_5_p14",
+              "name": "باقة 14 (مؤقت)",
+              "price": 160
+            },
+            {
+              "id": "game_5_p15",
+              "name": "باقة 15 (مؤقت)",
+              "price": 170
+            }
+          ]
+        },
+        {
+          "id": "game_6",
+          "name": "لعبة 6 (مؤقت)",
+          "feeKind": "product",
+          "active": true,
+          "packages": [
+            {
+              "id": "game_6_p1",
+              "name": "باقة 1 (مؤقت)",
+              "price": 30
+            },
+            {
+              "id": "game_6_p2",
+              "name": "باقة 2 (مؤقت)",
+              "price": 40
+            },
+            {
+              "id": "game_6_p3",
+              "name": "باقة 3 (مؤقت)",
+              "price": 50
+            },
+            {
+              "id": "game_6_p4",
+              "name": "باقة 4 (مؤقت)",
+              "price": 60
+            },
+            {
+              "id": "game_6_p5",
+              "name": "باقة 5 (مؤقت)",
+              "price": 70
+            },
+            {
+              "id": "game_6_p6",
+              "name": "باقة 6 (مؤقت)",
+              "price": 80
+            },
+            {
+              "id": "game_6_p7",
+              "name": "باقة 7 (مؤقت)",
+              "price": 90
+            },
+            {
+              "id": "game_6_p8",
+              "name": "باقة 8 (مؤقت)",
+              "price": 100
+            },
+            {
+              "id": "game_6_p9",
+              "name": "باقة 9 (مؤقت)",
+              "price": 110
+            },
+            {
+              "id": "game_6_p10",
+              "name": "باقة 10 (مؤقت)",
+              "price": 120
+            },
+            {
+              "id": "game_6_p11",
+              "name": "باقة 11 (مؤقت)",
+              "price": 130
+            },
+            {
+              "id": "game_6_p12",
+              "name": "باقة 12 (مؤقت)",
+              "price": 140
+            },
+            {
+              "id": "game_6_p13",
+              "name": "باقة 13 (مؤقت)",
+              "price": 150
+            },
+            {
+              "id": "game_6_p14",
+              "name": "باقة 14 (مؤقت)",
+              "price": 160
+            },
+            {
+              "id": "game_6_p15",
+              "name": "باقة 15 (مؤقت)",
+              "price": 170
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "programs",
+      "title": "شحن البرامج",
+      "flow": "one_step",
+      "items": [
+        {
+          "id": "prog_1",
+          "name": "برنامج 1 (مؤقت)",
+          "feeKind": "product",
+          "active": true,
+          "packages": [
+            {
+              "id": "prog_1_p1",
+              "name": "باقة 1 (مؤقت)",
+              "price": 40
+            },
+            {
+              "id": "prog_1_p2",
+              "name": "باقة 2 (مؤقت)",
+              "price": 50
+            },
+            {
+              "id": "prog_1_p3",
+              "name": "باقة 3 (مؤقت)",
+              "price": 60
+            },
+            {
+              "id": "prog_1_p4",
+              "name": "باقة 4 (مؤقت)",
+              "price": 70
+            },
+            {
+              "id": "prog_1_p5",
+              "name": "باقة 5 (مؤقت)",
+              "price": 80
+            },
+            {
+              "id": "prog_1_p6",
+              "name": "باقة 6 (مؤقت)",
+              "price": 90
+            },
+            {
+              "id": "prog_1_p7",
+              "name": "باقة 7 (مؤقت)",
+              "price": 100
+            },
+            {
+              "id": "prog_1_p8",
+              "name": "باقة 8 (مؤقت)",
+              "price": 110
+            },
+            {
+              "id": "prog_1_p9",
+              "name": "باقة 9 (مؤقت)",
+              "price": 120
+            },
+            {
+              "id": "prog_1_p10",
+              "name": "باقة 10 (مؤقت)",
+              "price": 130
+            },
+            {
+              "id": "prog_1_p11",
+              "name": "باقة 11 (مؤقت)",
+              "price": 140
+            },
+            {
+              "id": "prog_1_p12",
+              "name": "باقة 12 (مؤقت)",
+              "price": 150
+            },
+            {
+              "id": "prog_1_p13",
+              "name": "باقة 13 (مؤقت)",
+              "price": 160
+            },
+            {
+              "id": "prog_1_p14",
+              "name": "باقة 14 (مؤقت)",
+              "price": 170
+            },
+            {
+              "id": "prog_1_p15",
+              "name": "باقة 15 (مؤقت)",
+              "price": 180
+            }
+          ]
+        },
+        {
+          "id": "prog_2",
+          "name": "برنامج 2 (مؤقت)",
+          "feeKind": "product",
+          "active": true,
+          "packages": [
+            {
+              "id": "prog_2_p1",
+              "name": "باقة 1 (مؤقت)",
+              "price": 40
+            },
+            {
+              "id": "prog_2_p2",
+              "name": "باقة 2 (مؤقت)",
+              "price": 50
+            },
+            {
+              "id": "prog_2_p3",
+              "name": "باقة 3 (مؤقت)",
+              "price": 60
+            },
+            {
+              "id": "prog_2_p4",
+              "name": "باقة 4 (مؤقت)",
+              "price": 70
+            },
+            {
+              "id": "prog_2_p5",
+              "name": "باقة 5 (مؤقت)",
+              "price": 80
+            },
+            {
+              "id": "prog_2_p6",
+              "name": "باقة 6 (مؤقت)",
+              "price": 90
+            },
+            {
+              "id": "prog_2_p7",
+              "name": "باقة 7 (مؤقت)",
+              "price": 100
+            },
+            {
+              "id": "prog_2_p8",
+              "name": "باقة 8 (مؤقت)",
+              "price": 110
+            },
+            {
+              "id": "prog_2_p9",
+              "name": "باقة 9 (مؤقت)",
+              "price": 120
+            },
+            {
+              "id": "prog_2_p10",
+              "name": "باقة 10 (مؤقت)",
+              "price": 130
+            },
+            {
+              "id": "prog_2_p11",
+              "name": "باقة 11 (مؤقت)",
+              "price": 140
+            },
+            {
+              "id": "prog_2_p12",
+              "name": "باقة 12 (مؤقت)",
+              "price": 150
+            },
+            {
+              "id": "prog_2_p13",
+              "name": "باقة 13 (مؤقت)",
+              "price": 160
+            },
+            {
+              "id": "prog_2_p14",
+              "name": "باقة 14 (مؤقت)",
+              "price": 170
+            },
+            {
+              "id": "prog_2_p15",
+              "name": "باقة 15 (مؤقت)",
+              "price": 180
+            }
+          ]
+        },
+        {
+          "id": "prog_3",
+          "name": "برنامج 3 (مؤقت)",
+          "feeKind": "product",
+          "active": true,
+          "packages": [
+            {
+              "id": "prog_3_p1",
+              "name": "باقة 1 (مؤقت)",
+              "price": 40
+            },
+            {
+              "id": "prog_3_p2",
+              "name": "باقة 2 (مؤقت)",
+              "price": 50
+            },
+            {
+              "id": "prog_3_p3",
+              "name": "باقة 3 (مؤقت)",
+              "price": 60
+            },
+            {
+              "id": "prog_3_p4",
+              "name": "باقة 4 (مؤقت)",
+              "price": 70
+            },
+            {
+              "id": "prog_3_p5",
+              "name": "باقة 5 (مؤقت)",
+              "price": 80
+            },
+            {
+              "id": "prog_3_p6",
+              "name": "باقة 6 (مؤقت)",
+              "price": 90
+            },
+            {
+              "id": "prog_3_p7",
+              "name": "باقة 7 (مؤقت)",
+              "price": 100
+            },
+            {
+              "id": "prog_3_p8",
+              "name": "باقة 8 (مؤقت)",
+              "price": 110
+            },
+            {
+              "id": "prog_3_p9",
+              "name": "باقة 9 (مؤقت)",
+              "price": 120
+            },
+            {
+              "id": "prog_3_p10",
+              "name": "باقة 10 (مؤقت)",
+              "price": 130
+            },
+            {
+              "id": "prog_3_p11",
+              "name": "باقة 11 (مؤقت)",
+              "price": 140
+            },
+            {
+              "id": "prog_3_p12",
+              "name": "باقة 12 (مؤقت)",
+              "price": 150
+            },
+            {
+              "id": "prog_3_p13",
+              "name": "باقة 13 (مؤقت)",
+              "price": 160
+            },
+            {
+              "id": "prog_3_p14",
+              "name": "باقة 14 (مؤقت)",
+              "price": 170
+            },
+            {
+              "id": "prog_3_p15",
+              "name": "باقة 15 (مؤقت)",
+              "price": 180
+            }
+          ]
+        },
+        {
+          "id": "prog_4",
+          "name": "برنامج 4 (مؤقت)",
+          "feeKind": "product",
+          "active": true,
+          "packages": [
+            {
+              "id": "prog_4_p1",
+              "name": "باقة 1 (مؤقت)",
+              "price": 40
+            },
+            {
+              "id": "prog_4_p2",
+              "name": "باقة 2 (مؤقت)",
+              "price": 50
+            },
+            {
+              "id": "prog_4_p3",
+              "name": "باقة 3 (مؤقت)",
+              "price": 60
+            },
+            {
+              "id": "prog_4_p4",
+              "name": "باقة 4 (مؤقت)",
+              "price": 70
+            },
+            {
+              "id": "prog_4_p5",
+              "name": "باقة 5 (مؤقت)",
+              "price": 80
+            },
+            {
+              "id": "prog_4_p6",
+              "name": "باقة 6 (مؤقت)",
+              "price": 90
+            },
+            {
+              "id": "prog_4_p7",
+              "name": "باقة 7 (مؤقت)",
+              "price": 100
+            },
+            {
+              "id": "prog_4_p8",
+              "name": "باقة 8 (مؤقت)",
+              "price": 110
+            },
+            {
+              "id": "prog_4_p9",
+              "name": "باقة 9 (مؤقت)",
+              "price": 120
+            },
+            {
+              "id": "prog_4_p10",
+              "name": "باقة 10 (مؤقت)",
+              "price": 130
+            },
+            {
+              "id": "prog_4_p11",
+              "name": "باقة 11 (مؤقت)",
+              "price": 140
+            },
+            {
+              "id": "prog_4_p12",
+              "name": "باقة 12 (مؤقت)",
+              "price": 150
+            },
+            {
+              "id": "prog_4_p13",
+              "name": "باقة 13 (مؤقت)",
+              "price": 160
+            },
+            {
+              "id": "prog_4_p14",
+              "name": "باقة 14 (مؤقت)",
+              "price": 170
+            },
+            {
+              "id": "prog_4_p15",
+              "name": "باقة 15 (مؤقت)",
+              "price": 180
+            }
+          ]
+        },
+        {
+          "id": "prog_5",
+          "name": "برنامج 5 (مؤقت)",
+          "feeKind": "product",
+          "active": true,
+          "packages": [
+            {
+              "id": "prog_5_p1",
+              "name": "باقة 1 (مؤقت)",
+              "price": 40
+            },
+            {
+              "id": "prog_5_p2",
+              "name": "باقة 2 (مؤقت)",
+              "price": 50
+            },
+            {
+              "id": "prog_5_p3",
+              "name": "باقة 3 (مؤقت)",
+              "price": 60
+            },
+            {
+              "id": "prog_5_p4",
+              "name": "باقة 4 (مؤقت)",
+              "price": 70
+            },
+            {
+              "id": "prog_5_p5",
+              "name": "باقة 5 (مؤقت)",
+              "price": 80
+            },
+            {
+              "id": "prog_5_p6",
+              "name": "باقة 6 (مؤقت)",
+              "price": 90
+            },
+            {
+              "id": "prog_5_p7",
+              "name": "باقة 7 (مؤقت)",
+              "price": 100
+            },
+            {
+              "id": "prog_5_p8",
+              "name": "باقة 8 (مؤقت)",
+              "price": 110
+            },
+            {
+              "id": "prog_5_p9",
+              "name": "باقة 9 (مؤقت)",
+              "price": 120
+            },
+            {
+              "id": "prog_5_p10",
+              "name": "باقة 10 (مؤقت)",
+              "price": 130
+            },
+            {
+              "id": "prog_5_p11",
+              "name": "باقة 11 (مؤقت)",
+              "price": 140
+            },
+            {
+              "id": "prog_5_p12",
+              "name": "باقة 12 (مؤقت)",
+              "price": 150
+            },
+            {
+              "id": "prog_5_p13",
+              "name": "باقة 13 (مؤقت)",
+              "price": 160
+            },
+            {
+              "id": "prog_5_p14",
+              "name": "باقة 14 (مؤقت)",
+              "price": 170
+            },
+            {
+              "id": "prog_5_p15",
+              "name": "باقة 15 (مؤقت)",
+              "price": 180
+            }
+          ]
+        },
+        {
+          "id": "prog_6",
+          "name": "برنامج 6 (مؤقت)",
+          "feeKind": "product",
+          "active": true,
+          "packages": [
+            {
+              "id": "prog_6_p1",
+              "name": "باقة 1 (مؤقت)",
+              "price": 40
+            },
+            {
+              "id": "prog_6_p2",
+              "name": "باقة 2 (مؤقت)",
+              "price": 50
+            },
+            {
+              "id": "prog_6_p3",
+              "name": "باقة 3 (مؤقت)",
+              "price": 60
+            },
+            {
+              "id": "prog_6_p4",
+              "name": "باقة 4 (مؤقت)",
+              "price": 70
+            },
+            {
+              "id": "prog_6_p5",
+              "name": "باقة 5 (مؤقت)",
+              "price": 80
+            },
+            {
+              "id": "prog_6_p6",
+              "name": "باقة 6 (مؤقت)",
+              "price": 90
+            },
+            {
+              "id": "prog_6_p7",
+              "name": "باقة 7 (مؤقت)",
+              "price": 100
+            },
+            {
+              "id": "prog_6_p8",
+              "name": "باقة 8 (مؤقت)",
+              "price": 110
+            },
+            {
+              "id": "prog_6_p9",
+              "name": "باقة 9 (مؤقت)",
+              "price": 120
+            },
+            {
+              "id": "prog_6_p10",
+              "name": "باقة 10 (مؤقت)",
+              "price": 130
+            },
+            {
+              "id": "prog_6_p11",
+              "name": "باقة 11 (مؤقت)",
+              "price": 140
+            },
+            {
+              "id": "prog_6_p12",
+              "name": "باقة 12 (مؤقت)",
+              "price": 150
+            },
+            {
+              "id": "prog_6_p13",
+              "name": "باقة 13 (مؤقت)",
+              "price": 160
+            },
+            {
+              "id": "prog_6_p14",
+              "name": "باقة 14 (مؤقت)",
+              "price": 170
+            },
+            {
+              "id": "prog_6_p15",
+              "name": "باقة 15 (مؤقت)",
+              "price": 180
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "maintenance",
+      "title": "الصيانة",
+      "flow": "two_step",
+      "items": [
+        {
+          "id": "maintenance",
+          "name": "خدمة الصيانة (مؤقت)",
+          "price": null,
+          "feeKind": "product",
+          "active": false
+        }
+      ]
+    },
+    {
+      "id": "business",
+      "title": "الأعمال",
+      "flow": "two_step",
+      "items": [
+        {
+          "id": "business",
+          "name": "خدمة الأعمال (مؤقت)",
+          "price": null,
+          "feeKind": "product",
+          "active": false
+        }
+      ]
+    }
+  ]
+};
+
+const PAY_WINDOW_MS = 15 * 60 * 1000;
+const TWO_STEP_FLOW = "two_step";
+const LOCK_WINDOW_MS = 15 * 60 * 1000;
+const ACTIVE_STATUSES = ["checking", "ready", "awaiting_admin", "pending"];
+const STALE_ORDER_MS = 7 * 24 * 3600 * 1000;
+
+function round2(n) {
+  return Number(Number(n).toFixed(2));
+}
+
+// يلاقي المنتج (أو الباقة) من الكتالوج
+function findCatalogItem(catalog, sectionId, itemId, packageId) {
+  const sec = (catalog.sections || []).find((s) => s.id === sectionId);
+  if (!sec) return null;
+  const item = (sec.items || []).find((i) => i.id === itemId);
+  if (!item || item.active === false) return null;
+  if (packageId) {
+    const pkg = (item.packages || []).find((p) => p.id === packageId);
+    if (!pkg) return null;
+    return { item, name: item.name + " — " + pkg.name, price: Number(pkg.price), feeKind: item.feeKind || "product", flow: sec.flow || TWO_STEP_FLOW };
+  }
+  return { item, name: item.name, price: item.price === null || item.price === undefined ? null : Number(item.price), feeKind: item.feeKind || "product", flow: sec.flow || TWO_STEP_FLOW };
+}
+
+// تفاصيل الطلب في السجل
+function ledgerItemFor(order, extra = {}) {
+  return {
+    reqId: order.reqId,
+    reference: order.reqId,
+    userId: order.userId,
+    username: order.username,
+    source: "order",
+    type: "service",
+    sign: "-",
+    amount: Number(order.total || order.amount || 0),
+    net: Number(order.amount || 0),
+    paid: Number(order.total || 0),
+    cashback: 0,
+    status: order.status,
+    replyText: order.replyText || "",
+    time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
+    createdAt: order.createdAt,
+    ...extra
+  };
+}
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Requested-With, X-Control-Key, X-Admin-Key",
+  "Content-Type": "application/json; charset=utf-8"
+};
+
+// الأكشنز دي بتغيّر بيانات، فمحتاجة مفتاح الأدمن
+const ADMIN_ACTIONS = new Set([
+  "update_wallets",
+  "save_wallets",
+  "update_config",
+  "save_config",
+  "update_order_status",
+  "confirm_order",
+  "reject_order",
+  "adjust_balance",
+  "bind_site_keys",
+  "cashback_transfer",
+  "cashback_adjust",
+  "catalog_set",
+  "order_set_amount",
+  "order_confirm",
+  "order_reject"
+]);
+
+// الموقع بيبعت نبضة كل 10 ثواني، والنبضة بتتكتب في D1 (حد الكتابة فيه أعلى بكتير)
+const CLIENT_ONLINE_WINDOW_MS = 35000;
+
+function jsonResponse(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: CORS_HEADERS
+  });
+}
+
+async function readJson(kv, key, fallback) {
+  if (!kv) return fallback;
+  const raw = await kv.get(key);
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw);
+  } catch (_) {
+    return fallback;
+  }
+}
+
+async function writeJson(kv, key, value) {
+  if (!kv) return;
+  await kv.put(key, JSON.stringify(value));
+}
+
+function deepMerge(target, source) {
+  if (!source || typeof source !== "object") return target;
+  const out = { ...target };
+  for (const [k, v] of Object.entries(source)) {
+    if (v && typeof v === "object" && !Array.isArray(v) && out[k] && typeof out[k] === "object") {
+      out[k] = deepMerge(out[k], v);
+    } else if (v !== undefined) {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+function normalizeStatus(rawStatus) {
+  const s = String(rawStatus || "").trim().toLowerCase();
+  if (["confirmed", "approved", "done", "completed", "paid", "accepted"].includes(s)) return "confirmed";
+  if (["rejected", "cancelled", "canceled", "failed", "declined"].includes(s)) return "rejected";
+  if (["expired", "timeout"].includes(s)) return "expired";
+  return "pending";
+}
+
+// مقارنة آمنة للمفتاح (وقت ثابت)
+function safeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+// بيانات الحساب اللي مسموح تترجع من غير كلمة المرور
+function publicAccount(a) {
+  return {
+    userId: a.userId,
+    username: a.username,
+    displayName: a.displayName || a.username,
+    balance: Number(a.balance || 0),
+    cashback: Number(a.cashback || 0),
+    createdAt: a.createdAt || "",
+    updatedAt: a.updatedAt || ""
+  };
+}
+
+// الربط بيرجع من غير المفتاح نفسه
+function publicBinding(b) {
+  return {
+    siteUrl: b.siteUrl,
+    label: b.label,
+    role: b.role,
+    permissions: b.permissions || ["all"],
+    hasKey: Boolean(b.keySecret),
+    updatedAt: b.updatedAt || ""
+  };
+}
+
+/* ---------------- D1: الحسابات ---------------- */
+
+function rowToAccount(r) {
+  return {
+    userId: r.userId,
+    username: r.username,
+    displayName: r.displayName || r.username,
+    password: r.password,
+    balance: Number(r.balance || 0),
+    cashback: Number(r.cashback || 0),
+    createdAt: r.createdAt || "",
+    updatedAt: r.updatedAt || ""
+  };
+}
+
+async function getAccountById(db, userId) {
+  const r = await db.prepare("SELECT * FROM accounts WHERE userId = ?").bind(userId).first();
+  return r ? rowToAccount(r) : null;
+}
+
+async function getAccountByUsername(db, username) {
+  const r = await db.prepare("SELECT * FROM accounts WHERE lower(username) = lower(?)").bind(username).first();
+  return r ? rowToAccount(r) : null;
+}
+
+async function listAccounts(db) {
+  const { results } = await db.prepare("SELECT * FROM accounts ORDER BY createdAt ASC").all();
+  return (results || []).map(rowToAccount);
+}
+
+// يرجّع أول عملية جارية للعميل لسه في وقتها (الوقت بيخلص بعد 15 دقيقة من الإنشاء، أو من تحديد المبلغ)
+async function findActiveOp(db, userId, nowMs) {
+  const { results } = await db
+    .prepare("SELECT data FROM orders WHERE userId = ? AND status IN ('checking','ready','awaiting_admin','pending') ORDER BY createdAt DESC LIMIT 10")
+    .bind(userId)
+    .all();
+  for (const r of results || []) {
+    const o = JSON.parse(r.data);
+    const base = o.status === "ready" && o.readyAt ? new Date(o.readyAt).getTime() : new Date(o.createdAt).getTime();
+    const deadline = base + LOCK_WINDOW_MS;
+    if (nowMs < deadline) {
+      return { reqId: o.reqId, status: o.status, deadline: new Date(deadline).toISOString(), productName: o.productName || o.action || "" };
+    }
+  }
+  return null;
+}
+
+function stmtSaveAccount(db, a) {
+  const now = new Date().toISOString();
+  return db
+    .prepare(
+      `INSERT INTO accounts (userId, username, password, balance, cashback, createdAt, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(userId) DO UPDATE SET
+         balance = excluded.balance,
+         cashback = excluded.cashback,
+         updatedAt = excluded.updatedAt`
+    )
+    .bind(
+      String(a.userId),
+      String(a.username),
+      String(a.password || ""),
+      Number(a.balance || 0),
+      Number(a.cashback || 0),
+      a.createdAt || now,
+      a.updatedAt || now
+    );
+}
+
+/* ---------------- D1: الطلبات ---------------- */
+
+async function getOrder(db, reqId) {
+  const r = await db.prepare("SELECT data FROM orders WHERE reqId = ?").bind(reqId).first();
+  return r ? JSON.parse(r.data) : null;
+}
+
+async function listOrders(db, limit = 300) {
+  const { results } = await db
+    .prepare("SELECT data FROM orders ORDER BY createdAt DESC LIMIT ?")
+    .bind(limit)
+    .all();
+  return (results || []).map((r) => JSON.parse(r.data));
+}
+
+function stmtSaveOrder(db, o) {
+  const now = new Date().toISOString();
+  return db
+    .prepare(
+      `INSERT INTO orders (reqId, userId, type, status, data, createdAt, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(reqId) DO UPDATE SET
+         userId = excluded.userId,
+         type = excluded.type,
+         status = excluded.status,
+         data = excluded.data,
+         updatedAt = excluded.updatedAt`
+    )
+    .bind(
+      String(o.reqId),
+      String(o.userId || ""),
+      String(o.type || ""),
+      String(o.status || "pending"),
+      JSON.stringify(o),
+      o.createdAt || now,
+      o.updatedAt || now
+    );
+}
+
+/* ---------------- D1: نبض الموقع (kvstore) ---------------- */
+
+async function getPresence(db, key) {
+  const r = await db.prepare("SELECT value FROM kvstore WHERE key = ?").bind(key).first();
+  return r ? JSON.parse(r.value) : null;
+}
+
+function stmtSetPresence(db, key, value) {
+  return db
+    .prepare(
+      `INSERT INTO kvstore (key, value) VALUES (?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+    )
+    .bind(key, JSON.stringify(value));
+}
+
+/* ---------------- D1: السجل (ledger) ---------------- */
+
+async function getLedger(db, userId, limit = 100) {
+  const { results } = await db
+    .prepare("SELECT data FROM ledger WHERE userId = ? ORDER BY createdAt DESC LIMIT ?")
+    .bind(userId, limit)
+    .all();
+  return (results || []).map((r) => JSON.parse(r.data));
+}
+
+async function getLedgerItem(db, userId, reqId) {
+  const r = await db
+    .prepare("SELECT data FROM ledger WHERE userId = ? AND reqId = ?")
+    .bind(userId, reqId)
+    .first();
+  return r ? JSON.parse(r.data) : null;
+}
+
+function stmtUpsertLedger(db, userId, item) {
+  const createdAt = item.createdAt || new Date().toISOString();
+  return db
+    .prepare(
+      `INSERT INTO ledger (reqId, userId, data, createdAt) VALUES (?, ?, ?, ?)
+       ON CONFLICT(userId, reqId) DO UPDATE SET data = excluded.data`
+    )
+    .bind(String(item.reqId), String(userId), JSON.stringify({ ...item, createdAt }), createdAt);
+}
+
+export default {
+  async fetch(request, env) {
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
+    const kv = env.SH7NA_KV || null;
+    const db = env.DB || null;
+    if (!db) {
+      return jsonResponse({ ok: false, error: "DB binding (D1) غير متصل بالـ Worker" }, 500);
+    }
+
+    const url = new URL(request.url);
+    const params = url.searchParams;
+
+    let body = {};
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      const text = await request.text();
+      if (text) {
+        try {
+          body = JSON.parse(text);
+        } catch (_) {
+          body = {};
+        }
+      }
+    }
+
+    const action = String(body.action || params.get("action") || "").trim();
+
+    // --- التحقق من مفتاح الأدمن ---
+    const adminKey = String(env.ADMIN_KEY || "").trim();
+    const providedKey = String(request.headers.get("X-Admin-Key") || body.adminKey || "").trim();
+    const isAdmin = Boolean(adminKey) && safeEqual(providedKey, adminKey);
+
+    if (ADMIN_ACTIONS.has(action)) {
+      if (!adminKey) {
+        return jsonResponse({ ok: false, error: "ADMIN_KEY غير مضبوط على الـ Worker" }, 503);
+      }
+      if (!isAdmin) {
+        return jsonResponse({ ok: false, error: "غير مصرح — مفتاح الأدمن غير صحيح" }, 401);
+      }
+    }
+
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
+
+    // 0) التحقق من المفتاح (التطبيق بيستخدمه عند الاتصال، من غير أي كتابة)
+    if (action === "admin_check") {
+      return jsonResponse({ ok: true, admin: isAdmin });
+    }
+
+    // 1) نبض العميل (الموقع)
+    if (action === "client_heartbeat") {
+      const beat = {
+        online: true,
+        lastSeen: nowMs,
+        siteUrl: String(body.siteUrl || params.get("siteUrl") || ""),
+        deviceId: String(body.deviceId || params.get("deviceId") || "web-client")
+      };
+      await db.batch([stmtSetPresence(db, "client_heartbeat", beat)]);
+      return jsonResponse({ ok: true, client: { ...beat, online: true } });
+    }
+
+    // 2) إنشاء حساب جديد
+    if (action === "register") {
+      const username = String(body.username || "").trim();
+      const password = String(body.password || "").trim();
+      const requestedId = String(body.userId || "").trim();
+
+      if (!username || !password) {
+        return jsonResponse({ ok: false, error: "اسم المستخدم وكلمة المرور مطلوبان" }, 400);
+      }
+
+      if (await getAccountByUsername(db, username)) {
+        return jsonResponse({ ok: false, error: "اسم المستخدم مسجل بالفعل" }, 409);
+      }
+
+      const userId = requestedId || ("ID-" + Math.floor(100000 + Math.random() * 900000));
+      if (await getAccountById(db, userId)) {
+        return jsonResponse({ ok: false, error: "معرف الحساب مستخدم بالفعل" }, 409);
+      }
+
+      // الرصيد الابتدائي والكاش باك للأدمن بس
+      const acc = {
+        userId,
+        username,
+        password,
+        balance: isAdmin ? Number(body.balance ?? 0) : 0,
+        cashback: isAdmin ? Number(body.cashback ?? 0) : 0,
+        createdAt: now,
+        updatedAt: now
+      };
+      await db.batch([stmtSaveAccount(db, acc)]);
+
+      return jsonResponse({
+        ok: true,
+        account: publicAccount(acc),
+        ledger: [],
+        config: await readJson(kv, "ui_config", DEFAULT_UI_CONFIG),
+        wallets: await readJson(kv, "wallets", DEFAULT_WALLETS)
+      });
+    }
+
+    // 3) تسجيل الدخول
+    if (action === "login") {
+      const username = String(body.username || "").trim();
+      const password = String(body.password || "").trim();
+
+      const row = await db
+        .prepare("SELECT * FROM accounts WHERE lower(username) = lower(?) AND password = ?")
+        .bind(username, password)
+        .first();
+      if (!row) {
+        return jsonResponse({ ok: false, error: "بيانات الدخول غير صحيحة" }, 401);
+      }
+
+      const acc = rowToAccount(row);
+      return jsonResponse({
+        ok: true,
+        account: publicAccount(acc),
+        ledger: await getLedger(db, acc.userId),
+        config: await readJson(kv, "ui_config", DEFAULT_UI_CONFIG),
+        wallets: await readJson(kv, "wallets", DEFAULT_WALLETS)
+      });
+    }
+
+    // 4) مزامنة حالة الحساب والسجل
+    // الرصيد والكاش باك بيتغيروا للأدمن بس، والسجل بيتكتب على السيرفر بس (من الطلبات والتأكيدات)
+    if (action === "sync_state") {
+      const userId = String(body.userId || "").trim();
+      const acc = userId ? await getAccountById(db, userId) : null;
+      if (!acc) {
+        return jsonResponse({ ok: false, error: "الحساب غير موجود" }, 404);
+      }
+
+      if (isAdmin) {
+        if (body.balance !== undefined && !isNaN(Number(body.balance))) {
+          acc.balance = Number(body.balance);
+        }
+        if (body.cashback !== undefined && !isNaN(Number(body.cashback))) {
+          acc.cashback = Number(body.cashback);
+        }
+      }
+      acc.updatedAt = now;
+      await db.batch([stmtSaveAccount(db, acc)]);
+
+      return jsonResponse({
+        ok: true,
+        account: publicAccount(acc),
+        ledger: await getLedger(db, userId)
+      });
+    }
+
+    // 5) إرسال طلب إيداع أو طلب خدمة أو فحص فاتورة/باقة
+    if (
+      action === "deposit_request" ||
+      action === "submit_order" ||
+      action === "inspect_landline" ||
+      action === "inspect_carrier_package"
+    ) {
+      if (!isAdmin && body.userId) {
+        const active = await findActiveOp(db, String(body.userId).trim(), nowMs);
+        if (active) {
+          return jsonResponse({ ok: false, code: "ACTIVE_OP", error: "عندك عملية جارية، استنى ردها أو انتهاء وقتها", active }, 409);
+        }
+      }
+      const reqId = String(body.reqId || ("REQ-" + Date.now().toString().slice(-6))).trim();
+      const userId = String(body.userId || "").trim();
+      const acc = userId ? await getAccountById(db, userId) : null;
+      const username = String(body.username || (acc && acc.username) || "").trim();
+
+      // العميل مايقدرش يعدّل طلب موجود، ولا يحدد حالته أو نوعه
+      const existing = await getOrder(db, reqId);
+      if (existing && !isAdmin) {
+        return jsonResponse({ ok: false, error: "الطلب موجود بالفعل" }, 409);
+      }
+
+      const defaultType = action === "deposit_request" ? "deposit" : "service";
+      const type = isAdmin && body.type ? String(body.type) : defaultType;
+      const status = isAdmin ? normalizeStatus(body.status || "pending") : "pending";
+
+      const newOrder = {
+        reqId,
+        id: reqId,
+        action,
+        type,
+        userId,
+        username,
+        wallet: String(body.wallet || ""),
+        method: String(body.method || ""),
+        net: Number(body.net ?? 0),
+        paid: Number(body.paid ?? body.total ?? body.amount ?? 0),
+        amount: Number(body.amount ?? body.net ?? 0),
+        total: Number(body.total ?? body.paid ?? body.amount ?? 0),
+        cashback: Number(body.cashback ?? 0),
+        meta: body.meta || {
+          carrier: body.carrier,
+          serviceType: body.serviceType,
+          kind: body.kind,
+          number: body.number,
+          phone: body.phone
+        },
+        status,
+        replyText: String(body.replyText || "بانتظار التأكيد"),
+        createdAt: now,
+        updatedAt: now
+      };
+
+      const order = existing ? { ...existing, ...newOrder, updatedAt: now } : newOrder;
+      const stmts = [stmtSaveOrder(db, order)];
+
+      if (userId) {
+        const prevItem = await getLedgerItem(db, userId, reqId);
+        const ledgerItem = {
+          reqId,
+          reference: reqId,
+          userId,
+          username,
+          source: type === "deposit" ? "balance" : "order",
+          type,
+          sign: type === "deposit" ? "+" : "-",
+          amount: Number(type === "deposit" ? (body.net ?? body.amount ?? 0) : (body.total ?? body.amount ?? 0)),
+          net: Number(body.net ?? 0),
+          paid: Number(body.paid ?? body.total ?? 0),
+          cashback: Number(body.cashback ?? 0),
+          status,
+          replyText: order.replyText,
+          time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })
+        };
+        const merged = prevItem ? { ...prevItem, ...ledgerItem } : { ...ledgerItem, createdAt: now };
+        stmts.push(stmtUpsertLedger(db, userId, merged));
+      }
+
+      await db.batch(stmts);
+
+      return jsonResponse({
+        ok: true,
+        reqId,
+        status,
+        order
+      });
+    }
+
+    // 6) تحديث حالة طلب أو تعديل رصيد عميل (أدمن فقط)
+    if (
+      action === "update_order_status" ||
+      action === "confirm_order" ||
+      action === "reject_order" ||
+      action === "adjust_balance"
+    ) {
+      if (action === "adjust_balance") {
+        const userId = String(body.userId || "").trim();
+        const delta = Number(body.delta ?? body.amount ?? 0);
+        const setBalance = body.balance !== undefined ? Number(body.balance) : null;
+        const acc = userId ? await getAccountById(db, userId) : null;
+        if (!acc) {
+          return jsonResponse({ ok: false, error: "العميل غير موجود" }, 404);
+        }
+        if (setBalance !== null && !isNaN(setBalance)) {
+          acc.balance = Number(setBalance.toFixed(2));
+        } else {
+          acc.balance = Number((Number(acc.balance || 0) + delta).toFixed(2));
+        }
+        acc.updatedAt = now;
+
+        const adjItem = {
+          reqId: "ADJ-" + Date.now().toString().slice(-6),
+          userId,
+          username: acc.username,
+          source: "admin",
+          type: delta >= 0 ? "deposit" : "service",
+          sign: delta >= 0 ? "+" : "-",
+          amount: Math.abs(delta),
+          status: "confirmed",
+          replyText: String(body.note || "تعديل رصيد من لوحة التحكم"),
+          time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
+          createdAt: now
+        };
+
+        await db.batch([stmtSaveAccount(db, acc), stmtUpsertLedger(db, userId, adjItem)]);
+        return jsonResponse({
+          ok: true,
+          account: publicAccount(acc),
+          ledger: await getLedger(db, userId)
+        });
+      }
+
+      const reqId = String(body.reqId || body.id || "").trim();
+      const ord = reqId ? await getOrder(db, reqId) : null;
+      if (!ord) {
+        return jsonResponse({ ok: false, error: "الطلب غير موجود" }, 404);
+      }
+
+      const nextStatus =
+        action === "confirm_order"
+          ? "confirmed"
+          : action === "reject_order"
+            ? "rejected"
+            : normalizeStatus(body.status);
+
+      const prevStatus = ord.status;
+      const acc = ord.userId ? await getAccountById(db, ord.userId) : null;
+
+      // تعديل المبلغ من التطبيق قبل التأكيد
+      if (nextStatus === "confirmed" && body.total !== undefined && !isNaN(Number(body.total))) {
+        ord.total = Number(Number(body.total).toFixed(2));
+      }
+      if (nextStatus === "confirmed" && body.net !== undefined && !isNaN(Number(body.net))) {
+        ord.net = Number(Number(body.net).toFixed(2));
+      }
+
+      // منع تأكيد خدمة لو رصيد العميل مش كافي (قبل أي تعديل)
+      if (nextStatus === "confirmed" && prevStatus !== "confirmed" && ord.type === "service" && acc) {
+        const needed = Number(ord.total || ord.amount || 0);
+        if (Number(acc.balance || 0) < needed) {
+          return jsonResponse({ ok: false, error: "رصيد العميل غير كافٍ لتأكيد الطلب" }, 400);
+        }
+      }
+
+      ord.status = nextStatus;
+      if (body.replyText !== undefined) ord.replyText = String(body.replyText);
+      if (body.amount !== undefined && !isNaN(Number(body.amount))) ord.amount = Number(body.amount);
+      if (body.net !== undefined && !isNaN(Number(body.net))) ord.net = Number(body.net);
+      if (body.billAmount !== undefined && !isNaN(Number(body.billAmount))) ord.billAmount = Number(body.billAmount);
+      if (body.packageAmount !== undefined && !isNaN(Number(body.packageAmount))) ord.packageAmount = Number(body.packageAmount);
+      ord.updatedAt = now;
+
+      const stmts = [];
+
+      // تطبيق الأثر المالي عند التأكيد لأول مرة
+      if (prevStatus !== "confirmed" && nextStatus === "confirmed" && acc) {
+        if (ord.type === "deposit") {
+          const addNet = Number(ord.net || ord.amount || 0);
+          const addCb = Number(ord.cashback || 0);
+          acc.balance = Number((Number(acc.balance || 0) + addNet).toFixed(2));
+          acc.cashback = Number((Number(acc.cashback || 0) + addCb).toFixed(2));
+        } else if (ord.type === "service") {
+          const subVal = Number(ord.total || ord.amount || 0);
+          acc.balance = Number((Number(acc.balance || 0) - subVal).toFixed(2));
+        }
+        acc.updatedAt = now;
+        stmts.push(stmtSaveAccount(db, acc));
+      }
+
+      stmts.push(stmtSaveOrder(db, ord));
+
+      if (ord.userId) {
+        const li = await getLedgerItem(db, ord.userId, reqId);
+        if (li) {
+          li.status = nextStatus;
+          li.replyText = ord.replyText || (nextStatus === "confirmed" ? "تم الشحن" : "مرفوض");
+          stmts.push(stmtUpsertLedger(db, ord.userId, li));
+        }
+      }
+
+      await db.batch(stmts);
+      return jsonResponse({ ok: true, order: ord });
+    }
+
+    // 6a) الكاش باك (أدمن فقط): نقل من الكاش باك للرصيد، أو إضافة/خصم/تصفير الكاش باك
+    if (action === "cashback_transfer" || action === "cashback_adjust") {
+      const userId = String(body.userId || "").trim();
+      const amount = Number(body.amount);
+      const acc = userId ? await getAccountById(db, userId) : null;
+      if (!acc) {
+        return jsonResponse({ ok: false, error: "العميل غير موجود" }, 404);
+      }
+      const cb = Number(acc.cashback || 0);
+      const bal = Number(acc.balance || 0);
+      const round2 = (n) => Number(Number(n).toFixed(2));
+      const note = String(body.note || "").trim();
+      let item;
+
+      if (action === "cashback_transfer") {
+        // body.all = true يعني ينقل الكاش باك كله
+        const value = body.all === true ? cb : amount;
+        if (!(value > 0)) {
+          return jsonResponse({ ok: false, error: "المبلغ غير صحيح" }, 400);
+        }
+        if (value > cb) {
+          return jsonResponse({ ok: false, error: "الكاش باك غير كافٍ للنقل" }, 400);
+        }
+        acc.cashback = round2(cb - value);
+        acc.balance = round2(bal + value);
+        item = {
+          reqId: "CBT-" + Date.now().toString().slice(-6),
+          userId,
+          username: acc.username,
+          source: "admin",
+          type: "cashback_transfer",
+          sign: "+",
+          amount: round2(value),
+          status: "confirmed",
+          replyText: note || "نقل من الكاش باك للرصيد",
+          time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
+          createdAt: now
+        };
+      } else {
+        // mode: add | deduct | set
+        const mode = String(body.mode || "add").trim();
+        if (mode === "set") {
+          if (!(amount >= 0)) {
+            return jsonResponse({ ok: false, error: "القيمة غير صحيحة" }, 400);
+          }
+          acc.cashback = round2(amount);
+        } else if (mode === "deduct") {
+          if (!(amount > 0) || amount > cb) {
+            return jsonResponse({ ok: false, error: "المبلغ غير صحيح أو أكبر من الكاش باك" }, 400);
+          }
+          acc.cashback = round2(cb - amount);
+        } else {
+          if (!(amount > 0)) {
+            return jsonResponse({ ok: false, error: "المبلغ غير صحيح" }, 400);
+          }
+          acc.cashback = round2(cb + amount);
+        }
+        item = {
+          reqId: "CBA-" + Date.now().toString().slice(-6),
+          userId,
+          username: acc.username,
+          source: "admin",
+          type: "cashback_adjust",
+          sign: mode === "deduct" ? "-" : "+",
+          amount: round2(mode === "set" ? acc.cashback : amount),
+          status: "confirmed",
+          replyText: note || "تعديل الكاش باك من لوحة التحكم",
+          time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
+          createdAt: now
+        };
+      }
+
+      acc.updatedAt = now;
+      await db.batch([stmtSaveAccount(db, acc), stmtUpsertLedger(db, userId, item)]);
+      return jsonResponse({
+        ok: true,
+        account: publicAccount(acc),
+        ledger: await getLedger(db, userId)
+      });
+    }
+
+    // 6z) إعدادات الحساب (العميل): تغيير الاسم أو اليوزر أو الباسورد
+    if (action === "account_update") {
+      const userId = String(body.userId || "").trim();
+      const acc = userId ? await getAccountById(db, userId) : null;
+      if (!acc) {
+        return jsonResponse({ ok: false, error: "الحساب غير موجود" }, 404);
+      }
+      const currentPassword = String(body.currentPassword || "").trim();
+      if (currentPassword !== String(acc.password || "")) {
+        return jsonResponse({ ok: false, error: "كلمة المرور الحالية غير صحيحة" }, 401);
+      }
+      const newUsername = String(body.newUsername || acc.username).trim();
+      const newPassword = String(body.newPassword || acc.password).trim();
+      const newName = String(body.newDisplayName ?? acc.displayName ?? acc.username).trim() || newUsername;
+      if (!newUsername || !newPassword) {
+        return jsonResponse({ ok: false, error: "اليوزر والباسورد مطلوبين" }, 400);
+      }
+      if (newUsername.toLowerCase() !== acc.username.toLowerCase()) {
+        const taken = await getAccountByUsername(db, newUsername);
+        if (taken) {
+          return jsonResponse({ ok: false, error: "اليوزر ده مستخدم بالفعل" }, 409);
+        }
+      }
+      await db
+        .prepare("UPDATE accounts SET username = ?, password = ?, displayName = ?, updatedAt = ? WHERE userId = ?")
+        .bind(newUsername, newPassword, newName, now, userId)
+        .run();
+      return jsonResponse({ ok: true, account: publicAccount({ ...acc, username: newUsername, displayName: newName, updatedAt: now }) });
+    }
+
+    // 6b) ربط موقع بمفتاح (أدمن فقط) — KV
+    if (action === "bind_site_keys") {
+      const siteUrl = String(body.siteUrl || "").trim();
+      if (!siteUrl) {
+        return jsonResponse({ ok: false, error: "رابط الموقع مطلوب" }, 400);
+      }
+      const bindings = await readJson(kv, "site_bindings", {});
+      const entry = {
+        siteUrl,
+        label: String(body.label || siteUrl).trim(),
+        role: String(body.staffRole || "operator").trim(),
+        permissions: Array.isArray(body.permissions) && body.permissions.length ? body.permissions : ["all"],
+        keySecret: String(body.newKey || "").trim(),
+        updatedAt: now
+      };
+      bindings[siteUrl] = entry;
+      await writeJson(kv, "site_bindings", bindings);
+      return jsonResponse({ ok: true, binding: publicBinding(entry) });
+    }
+
+    // 7) تحديث المحافظ وإعدادات الواجهة والرسائل (أدمن فقط) — KV
+    if (action === "update_wallets" || action === "save_wallets" || action === "update_config" || action === "save_config") {
+      let wallets = await readJson(kv, "wallets", DEFAULT_WALLETS);
+      let uiConfig = await readJson(kv, "ui_config", DEFAULT_UI_CONFIG);
+      let messages = await readJson(kv, "messages", []);
+
+      if (body.wallets && typeof body.wallets === "object") {
+        wallets = deepMerge(wallets, body.wallets);
+        await writeJson(kv, "wallets", wallets);
+      }
+      if (body.walletKey && body.walletValue !== undefined) {
+        wallets[String(body.walletKey)] = String(body.walletValue).trim();
+        await writeJson(kv, "wallets", wallets);
+      }
+      if (body.config && typeof body.config === "object") {
+        uiConfig = deepMerge(uiConfig, body.config);
+        await writeJson(kv, "ui_config", uiConfig);
+      }
+      if (body.uiConfig && typeof body.uiConfig === "object") {
+        uiConfig = deepMerge(uiConfig, body.uiConfig);
+        await writeJson(kv, "ui_config", uiConfig);
+      }
+      if (Array.isArray(body.messages)) {
+        messages = body.messages.slice(0, 200);
+        await writeJson(kv, "messages", messages);
+      }
+
+      return jsonResponse({
+        ok: true,
+        wallets,
+        config: uiConfig,
+        messages
+      });
+    }
+
+    // 8) استعلام حالة طلب معين
+    if (action === "order_status") {
+      const reqId = String(params.get("reqId") || body.reqId || "").trim();
+      const found = reqId ? await getOrder(db, reqId) : null;
+      return jsonResponse({
+        ok: Boolean(found),
+        order: found
+      });
+    }
+
+    // 8b) الكتالوج (عام للقراءة)
+    if (action === "catalog_get") {
+      const uiCfg = await readJson(kv, "ui_config", DEFAULT_UI_CONFIG);
+      return jsonResponse({
+        ok: true,
+        catalog: await readJson(kv, "catalog", DEFAULT_CATALOG),
+        rates: uiCfg.rates || {}
+      });
+    }
+
+    // 8c) الكتالوج (أدمن): حفظ الأقسام والمنتجات والباقات والأسعار
+    if (action === "catalog_set") {
+      if (!body.catalog || !Array.isArray(body.catalog.sections)) {
+        return jsonResponse({ ok: false, error: "الكتالوج غير صحيح" }, 400);
+      }
+      await writeJson(kv, "catalog", body.catalog);
+      return jsonResponse({ ok: true, catalog: body.catalog });
+    }
+
+    // 8d) طلب خدمة جديد من الموقع: يتسجل بحالة "جاري التحقق"
+    if (action === "order_create") {
+      const userId = String(body.userId || "").trim();
+      const acc = userId ? await getAccountById(db, userId) : null;
+      if (!acc) {
+        return jsonResponse({ ok: false, error: "الحساب غير موجود" }, 404);
+      }
+      const number = String(body.number || "").trim();
+      if (!number) {
+        return jsonResponse({ ok: false, error: "رقم الخدمة مطلوب" }, 400);
+      }
+      const activeOp = await findActiveOp(db, userId, nowMs);
+      if (activeOp) {
+        return jsonResponse({ ok: false, code: "ACTIVE_OP", error: "عندك عملية جارية، استنى ردها أو انتهاء وقتها", active: activeOp }, 409);
+      }
+      const catalog = await readJson(kv, "catalog", DEFAULT_CATALOG);
+      const found = findCatalogItem(catalog, String(body.section || ""), String(body.itemId || ""), String(body.packageId || ""));
+      if (!found) {
+        return jsonResponse({ ok: false, error: "الخدمة غير موجودة" }, 400);
+      }
+
+      const reqId = "ORD-" + Date.now().toString(36).toUpperCase() + "-" + Math.floor(100 + Math.random() * 900);
+      const isTopup = found.feeKind === "topup";
+      const isOneStep = found.flow === "one_step" && (found.price !== null || isTopup);
+      const typedAmount = Number(body.amount);
+      if (isOneStep && found.price === null && !(typedAmount > 0)) {
+        return jsonResponse({ ok: false, error: "اكتب المبلغ" }, 400);
+      }
+      const oneAmount = isOneStep ? round2(found.price !== null ? found.price : typedAmount) : 0;
+      const uiCfg2 = await readJson(kv, "ui_config", DEFAULT_UI_CONFIG);
+      const rates2 = uiCfg2.rates || {};
+      const feeRateOne = isTopup ? Number(rates2.carrierTopupFeeRate ?? 0.15) : Number(rates2.orderShippingFeeRate ?? 0.01);
+      const feeOne = isOneStep ? round2(oneAmount * feeRateOne) : 0;
+      const order = {
+        reqId,
+        id: reqId,
+        action: "order_create",
+        type: "service",
+        flow: found.flow || TWO_STEP_FLOW,
+        userId,
+        username: acc.username,
+        status: isOneStep ? "awaiting_admin" : "checking",
+        replyText: isOneStep ? "بانتظار التأكيد" : "جاري التحقق",
+        amount: isOneStep ? oneAmount : null,
+        fee: isOneStep ? feeOne : null,
+        total: isOneStep ? round2(oneAmount + feeOne) : null,
+        section: String(body.section || ""),
+        itemId: String(body.itemId || ""),
+        packageId: String(body.packageId || ""),
+        productName: found.name,
+        feeKind: found.feeKind,
+        basePrice: found.price,
+        readyAt: null,
+        meta: { section: body.section, itemId: body.itemId, packageId: body.packageId, number, productName: found.name },
+        createdAt: now,
+        updatedAt: now
+      };
+      await db.batch([stmtSaveOrder(db, order), stmtUpsertLedger(db, userId, ledgerItemFor(order))]);
+      return jsonResponse({ ok: true, reqId, status: order.status, order });
+    }
+
+    // 8e) الأدمن يحدد المبلغ: يصبح "المبلغ جاهز" ويبدأ العداد (15 دقيقة)
+    if (action === "order_set_amount") {
+      const reqId = String(body.reqId || "").trim();
+      const amount = Number(body.amount);
+      const ord = reqId ? await getOrder(db, reqId) : null;
+      if (!ord) {
+        return jsonResponse({ ok: false, error: "الطلب غير موجود" }, 404);
+      }
+      if (!["checking", "ready", "expired"].includes(ord.status)) {
+        return jsonResponse({ ok: false, error: "لا يمكن تعديل المبلغ في هذه الحالة" }, 400);
+      }
+      if (!(amount > 0)) {
+        return jsonResponse({ ok: false, error: "المبلغ غير صحيح" }, 400);
+      }
+      const uiCfg = await readJson(kv, "ui_config", DEFAULT_UI_CONFIG);
+      const rates = uiCfg.rates || {};
+      const feeRate = ord.feeKind === "topup"
+        ? Number(rates.carrierTopupFeeRate ?? 0.15)
+        : Number(rates.orderShippingFeeRate ?? 0.01);
+      const fee = round2(amount * feeRate);
+      ord.amount = round2(amount);
+      ord.fee = fee;
+      ord.total = round2(amount + fee);
+      ord.status = "ready";
+      ord.readyAt = now;
+      ord.replyText = "المبلغ جاهز — ادفع خلال 15 دقيقة";
+      ord.updatedAt = now;
+      await db.batch([stmtSaveOrder(db, ord), stmtUpsertLedger(db, ord.userId, ledgerItemFor(ord))]);
+      return jsonResponse({ ok: true, order: ord });
+    }
+
+    // 8f) العميل يدفع: لو الرصيد كافي يتحول "بانتظار التأكيد" (الرصيد ما يتخصمش لسه)
+    if (action === "order_pay") {
+      const reqId = String(body.reqId || "").trim();
+      const userId = String(body.userId || "").trim();
+      const ord = reqId ? await getOrder(db, reqId) : null;
+      if (!ord || ord.userId !== userId) {
+        return jsonResponse({ ok: false, error: "الطلب غير موجود" }, 404);
+      }
+      if (ord.status !== "ready") {
+        return jsonResponse({ ok: false, error: "الطلب مش جاهز للدفع" }, 400);
+      }
+      if (nowMs - new Date(ord.readyAt).getTime() > PAY_WINDOW_MS) {
+        ord.status = "expired";
+        ord.replyText = "انتهت المهلة — أعد المحاولة";
+        ord.updatedAt = now;
+        await db.batch([stmtSaveOrder(db, ord), stmtUpsertLedger(db, userId, ledgerItemFor(ord))]);
+        return jsonResponse({ ok: false, error: "انتهت المهلة — أعد المحاولة", order: ord }, 409);
+      }
+      const acc = await getAccountById(db, userId);
+      if (!acc || Number(acc.balance || 0) < Number(ord.total || 0)) {
+        return jsonResponse({ ok: false, code: "INSUFFICIENT", error: "اشحن الرصيد أولاً" }, 400);
+      }
+      ord.status = "awaiting_admin";
+      ord.replyText = "بانتظار التأكيد";
+      ord.updatedAt = now;
+      await db.batch([stmtSaveOrder(db, ord), stmtUpsertLedger(db, userId, ledgerItemFor(ord))]);
+      return jsonResponse({ ok: true, order: ord });
+    }
+
+    // 8g) الأدمن يأكد بعد ما دفع للعميل: هنا بس الرصيد يتخصم
+    if (action === "order_confirm") {
+      const reqId = String(body.reqId || "").trim();
+      const ord = reqId ? await getOrder(db, reqId) : null;
+      if (!ord) {
+        return jsonResponse({ ok: false, error: "الطلب غير موجود" }, 404);
+      }
+      if (ord.status !== "awaiting_admin") {
+        return jsonResponse({ ok: false, error: "الطلب مش في انتظار التأكيد" }, 400);
+      }
+      const acc = await getAccountById(db, ord.userId);
+      if (!acc || Number(acc.balance || 0) < Number(ord.total || 0)) {
+        return jsonResponse({ ok: false, error: "رصيد العميل غير كافٍ" }, 400);
+      }
+      acc.balance = round2(Number(acc.balance || 0) - Number(ord.total || 0));
+      acc.updatedAt = now;
+      ord.status = "confirmed";
+      ord.replyText = "تم الشحن بنجاح";
+      ord.updatedAt = now;
+      await db.batch([stmtSaveAccount(db, acc), stmtSaveOrder(db, ord), stmtUpsertLedger(db, ord.userId, ledgerItemFor(ord))]);
+      return jsonResponse({ ok: true, order: ord, account: publicAccount(acc) });
+    }
+
+    // 8h) الأدمن يرفض: الرصيد ما يتخصمش
+    if (action === "order_reject") {
+      const reqId = String(body.reqId || "").trim();
+      const ord = reqId ? await getOrder(db, reqId) : null;
+      if (!ord) {
+        return jsonResponse({ ok: false, error: "الطلب غير موجود" }, 404);
+      }
+      if (ord.status === "confirmed") {
+        return jsonResponse({ ok: false, error: "الطلب متأكد بالفعل" }, 400);
+      }
+      ord.status = "rejected";
+      ord.replyText = String(body.replyText || "أعد المحاولة في وقت لاحق");
+      ord.updatedAt = now;
+      await db.batch([stmtSaveOrder(db, ord), stmtUpsertLedger(db, ord.userId, ledgerItemFor(ord))]);
+      return jsonResponse({ ok: true, order: ord });
+    }
+
+    // 9) الحالة العامة للموقع. قائمة العملاء والطلبات للأدمن بس
+    const wallets = await readJson(kv, "wallets", DEFAULT_WALLETS);
+    const uiConfig = await readJson(kv, "ui_config", DEFAULT_UI_CONFIG);
+    const messages = await readJson(kv, "messages", []);
+    const clientBeat = (await getPresence(db, "client_heartbeat")) || { online: false, lastSeen: 0, siteUrl: "", deviceId: "" };
+    const clientOnline = Boolean(clientBeat && clientBeat.lastSeen && (nowMs - Number(clientBeat.lastSeen)) < CLIENT_ONLINE_WINDOW_MS);
+    const queryUserId = String(params.get("userId") || "").trim();
+
+    const payload = {
+      ok: true,
+      online: true,
+      worker: { online: true, lastSeen: nowMs },
+      client: { ...clientBeat, online: clientOnline },
+      wallets,
+      config: uiConfig,
+      messages
+    };
+
+    if (isAdmin) {
+      const bindings = await readJson(kv, "site_bindings", {});
+      payload.orders = await listOrders(db, 300);
+      payload.customers = (await listAccounts(db)).map(publicAccount);
+      payload.bindings = Object.values(bindings).map(publicBinding);
+    }
+
+    if (queryUserId) {
+      const acc = await getAccountById(db, queryUserId);
+      if (acc) {
+        payload.account = publicAccount(acc);
+        payload.ledger = await getLedger(db, queryUserId);
+      }
+    }
+
+    return jsonResponse(payload);
+  },
+
+  // تنظيف يومي: الطلبات اللي ما اتأكدتش (من الأدمن ولا من العميل) خلال 7 أيام تتمسح
+  async scheduled(event, env) {
+    const db = env.DB;
+    if (!db) return;
+    const cutoff = new Date(Date.now() - STALE_ORDER_MS).toISOString();
+    const where = "status IN ('checking','ready','expired','awaiting_admin','pending') AND createdAt < ?";
+    await db.batch([
+      db.prepare(`DELETE FROM ledger WHERE reqId IN (SELECT reqId FROM orders WHERE ${where})`).bind(cutoff),
+      db.prepare(`DELETE FROM orders WHERE ${where}`).bind(cutoff)
+    ]);
+  }
+};
